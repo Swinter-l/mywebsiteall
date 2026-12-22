@@ -500,6 +500,7 @@
     // Reset page title when leaving detail/profile
     if (view !== "detail") document.title = "词云灵感 · 校园记忆墙";
     if (view === "cloud") renderCloud();
+    if (view === "cloud") loadDailyPrompt();
     if (view === "feed") renderFeed();
     if (view === "profile") renderProfile();
     if (view === "admin") renderAdmin();
@@ -611,6 +612,37 @@
 
   $("#cloudPrevBtn").onclick = () => { if (cloudPage > 0) { cloudPage--; renderCloudPage(); } };
   $("#cloudNextBtn").onclick = () => { if (cloudPage < getCloudTotalPages() - 1) { cloudPage++; renderCloudPage(); } };
+
+  /* ---------- Daily Prompt (二期：每日一词) ---------- */
+  let currentDailyPrompt = null;
+
+  async function loadDailyPrompt() {
+    const strip = $("#dailyPromptStrip");
+    try {
+      const data = await api("/daily-prompt");
+      currentDailyPrompt = data;
+      $("#dailyPromptWord").textContent = data.word;
+      $("#dailyPromptQuestion").textContent = data.question;
+      const countEl = $("#dailyPromptCount");
+      if (data.response_count > 0) {
+        countEl.textContent = `今天已有 ${data.response_count} 人贴了这个词`;
+      } else {
+        countEl.textContent = "还没人贴，你来第一个";
+      }
+      strip.hidden = false;
+    } catch (e) {
+      strip.hidden = true;
+    }
+  }
+
+  $("#dailyPromptPostBtn").onclick = () => {
+    if (!currentDailyPrompt) return;
+    // Pre-fill keyword and switch to publish view
+    $("#pubWord").value = currentDailyPrompt.word;
+    switchView("publish");
+    // Focus story textarea after view switch
+    setTimeout(() => { $("#pubStory").focus(); }, 100);
+  };
 
   /* ---------- Feed view ---------- */
   let feedFilter = "all";
@@ -1282,9 +1314,11 @@
         imageUrl = await uploadImage(uploadingFile);
       }
       submitBtn.textContent = "正在贴…";
+      // Include prompt_id if posting from daily prompt and keyword matches
+      const promptId = (currentDailyPrompt && currentDailyPrompt.id && word === currentDailyPrompt.word) ? currentDailyPrompt.id : null;
       const data = await api("/entries", {
         method: "POST",
-        body: JSON.stringify({ keyword: word, story, category, image_url: imageUrl })
+        body: JSON.stringify({ keyword: word, story, category, image_url: imageUrl, prompt_id: promptId })
       });
 
       $("#publishForm").reset();
@@ -1809,6 +1843,96 @@
           : '<p class="admin-empty">暂无操作日志。</p>';
       } catch (err) { content.innerHTML = `<p class="cloud-loading">${esc(err.message)}</p>`; }
 
+    } else if (adminTab === "daily") {
+      // Daily prompt management
+      content.innerHTML = '<p class="cloud-loading">正在加载每日一词管理…</p>';
+      try {
+        const todayData = await api("/daily-prompt");
+        const todayStr = new Date().toISOString().slice(0, 10);
+        let html = '';
+
+        // Current prompt info
+        if (todayData.source !== "pool") {
+          html += `<div class="daily-current-info">📌 今日话题：<strong>${esc(todayData.word)}</strong> — ${esc(todayData.question)}<br><small>来源：${todayData.source === 'ai' ? 'AI生成' : '手动填写'} · 今日响应 ${todayData.response_count} 人</small>
+            <button class="btn btn-sm btn-reject" id="dailyDeleteBtn" type="button" style="margin-left:10px">删除今日话题</button></div>`;
+        } else {
+          html += `<div class="daily-current-info">📋 今日显示兜底话题：<strong>${esc(todayData.word)}</strong> — ${esc(todayData.question)}<br><small>尚未设置专属话题，可点击下方生成或手动填写。</small></div>`;
+        }
+
+        // AI generate section
+        html += `<div class="daily-admin-section"><h3>✨ AI 生成候选话题</h3>
+          <button class="btn btn-primary" id="dailyGenerateBtn" type="button">生成明日话题</button>
+          <div id="dailyCandidates" style="margin-top:12px"></div></div>`;
+
+        // Manual form
+        html += `<div class="daily-admin-section"><h3>✏️ 手动填写话题</h3>
+          <form class="daily-manual-form" id="dailyManualForm">
+            <div class="field"><label for="dailyDate">日期</label><input class="input" id="dailyDate" type="date" value="${todayStr}" required></div>
+            <div class="field"><label for="dailyWord">词条名（2-8字）</label><input class="input" id="dailyWord" type="text" maxlength="20" placeholder="如：最后一盏灯" required></div>
+            <div class="field"><label for="dailyQuestion">问题（≤50字，具体、能引出记忆）</label><input class="input" id="dailyQuestion" type="text" maxlength="200" placeholder="如：你在学校熬过最晚的一夜，是因为什么？" required></div>
+            <button class="btn btn-primary" type="submit">保存话题</button>
+          </form></div>`;
+
+        content.innerHTML = html;
+
+        // Delete button
+        const delBtn = $("#dailyDeleteBtn");
+        if (delBtn) {
+          delBtn.onclick = async () => {
+            if (!confirm("确定删除今日话题？首页将显示兜底话题。")) return;
+            try {
+              await api(`/admin/daily-prompt/${todayStr}`, { method: "DELETE" });
+              toast("已删除");
+              renderAdmin();
+            } catch (err) { toast(err.message); }
+          };
+        }
+
+        // Generate button
+        $("#dailyGenerateBtn").onclick = async () => {
+          const btn = $("#dailyGenerateBtn");
+          btn.disabled = true; btn.textContent = "小忆正在想…";
+          try {
+            const data = await api("/admin/daily-prompt/generate", { method: "POST" });
+            const candidatesDiv = $("#dailyCandidates");
+            candidatesDiv.innerHTML = data.candidates.map((c, i) => `
+              <div class="daily-candidate-card" data-ci="${i}">
+                <div class="daily-candidate-word">${esc(c.word)}</div>
+                <div class="daily-candidate-question">${esc(c.question)}</div>
+              </div>`).join("");
+            $$(".daily-candidate-card", candidatesDiv).forEach((card) => {
+              card.onclick = () => {
+                $$(".daily-candidate-card", candidatesDiv).forEach(x => x.classList.remove("selected"));
+                card.classList.add("selected");
+                const idx = parseInt(card.dataset.ci, 10);
+                const c = data.candidates[idx];
+                $("#dailyWord").value = c.word;
+                $("#dailyQuestion").value = c.question;
+                // Set source to ai when saving from candidate
+                $("#dailyManualForm").dataset.source = "ai";
+              };
+            });
+          } catch (err) { toast(err.message); }
+          finally { btn.disabled = false; btn.textContent = "生成明日话题"; }
+        };
+
+        // Manual save
+        $("#dailyManualForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const date = $("#dailyDate").value;
+          const word = $("#dailyWord").value.trim();
+          const question = $("#dailyQuestion").value.trim();
+          const source = $("#dailyManualForm").dataset.source || "manual";
+          if (!word || !question) { toast("请填写词条名和问题"); return; }
+          try {
+            await api("/admin/daily-prompt", { method: "POST", body: JSON.stringify({ date, word, question, source }) });
+            toast("话题已保存");
+            delete $("#dailyManualForm").dataset.source;
+            renderAdmin();
+          } catch (err) { toast(err.message); }
+        };
+      } catch (err) { content.innerHTML = `<p class="cloud-loading">${esc(err.message)}</p>`; }
+
     } else {
       // users tab
       content.innerHTML = '<p class="cloud-loading">正在加载用户…</p>';
@@ -2004,6 +2128,7 @@
     await checkAuth();
     updateHeader();
     renderCloud();
+    loadDailyPrompt();
     handleHashRoute();
     checkAiStatus();
   }

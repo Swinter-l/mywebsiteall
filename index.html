@@ -220,6 +220,18 @@
       <h1>有些日子，值得被一个词记住</h1>
       <p class="cloud-lede">词越大，是被更多人提起的校园瞬间。点一个词，看看它背后的故事。</p>
     </section>
+    <!-- 每日一词纸条 -->
+    <div class="daily-prompt-strip" id="dailyPromptStrip" hidden>
+      <div class="daily-prompt-inner">
+        <span class="daily-prompt-label">今日一词</span>
+        <strong class="daily-prompt-word" id="dailyPromptWord"></strong>
+        <p class="daily-prompt-question" id="dailyPromptQuestion"></p>
+        <div class="daily-prompt-footer">
+          <button class="btn btn-sm btn-primary daily-prompt-btn" id="dailyPromptPostBtn" type="button">贴这个词</button>
+          <span class="daily-prompt-count" id="dailyPromptCount"></span>
+        </div>
+      </div>
+    </div>
     <div class="cloud-board">
       <div class="cloud-field" id="cloudField"></div>
     </div>
@@ -450,6 +462,7 @@
       <button class="admin-tab" data-atab="comments" type="button">评论管理</button>
       <button class="admin-tab" data-atab="users" type="button">用户管理</button>
       <button class="admin-tab" data-atab="logs" type="button">操作日志</button>
+      <button class="admin-tab" data-atab="daily" type="button">每日一词</button>
     </nav>
     <div class="admin-content" id="adminContent"></div>
   </main>

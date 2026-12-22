@@ -19,6 +19,40 @@ const MAX_UPLOAD_SIZE = 5 * 1024 * 1024; // 5MB
 // Ensure upload directory exists
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
+// ===== 每日一词兜底话题池（30条，按日期轮换）=====
+const DAILY_PROMPT_POOL = [
+  { word: "最后一盏灯", question: "你在学校熬过最晚的一夜，是因为什么？" },
+  { word: "食堂阿姨", question: "食堂阿姨给你多打过哪道菜？" },
+  { word: "操场夜跑", question: "你最后一次在操场跑步是什么时候，和谁一起？" },
+  { word: "图书馆占座", question: "你为了占座做过最拼的事是什么？" },
+  { word: "期末周", question: "期末周你靠什么撑过来的？" },
+  { word: "开学第一天", question: "开学第一天你迷路了吗？" },
+  { word: "毕业照", question: "拍毕业照那天发生了什么意外？" },
+  { word: "宿舍夜聊", question: "你们宿舍熄灯后聊过最离谱的话题是什么？" },
+  { word: "早八", question: "你最惨的一次赶早八是什么经历？" },
+  { word: "社团面试", question: "社团面试时你说过最紧张的一句话是什么？" },
+  { word: "校园猫", question: "你喂过学校里哪只猫？它叫什么？" },
+  { word: "快递站", question: "你在快递站等过最久的一个包裹是什么？" },
+  { word: "雨天没伞", question: "下雨没带伞那次，是谁和你一起淋回去的？" },
+  { word: "考试前一晚", question: "考试前一晚你在干什么？" },
+  { word: "第一次点名", question: "第一次被老师点到名时你在干嘛？" },
+  { word: "校门口小吃", question: "校门口你最爱哪家摊子？老板认识你吗？" },
+  { word: "运动会", question: "运动会上你们班最搞笑的一幕是什么？" },
+  { word: "选课大战", question: "抢课那天你的手速有多快？" },
+  { word: "实习第一天", question: "实习第一天你犯了什么错？" },
+  { word: "寒假回家", question: "放假回家路上发生了什么难忘的事？" },
+  { word: "课堂走神", question: "上课走神时你在想什么？" },
+  { word: "小组作业", question: "小组作业里你遇到过最奇葩的队友是什么样的？" },
+  { word: "校园广播", question: "校园广播放过哪首歌让你突然停下来听？" },
+  { word: "体测", question: "体测800/1000米你跑完是什么状态？" },
+  { word: "奖学金", question: "拿到奖学金那一刻你想到的第一个人是谁？" },
+  { word: "迟到翻墙", question: "你迟到时用过最离谱的进门方式是什么？" },
+  { word: "深夜emo", question: "在学校哪个瞬间你突然特别想家？" },
+  { word: "毕业旅行", question: "毕业旅行去了哪里，有什么遗憾？" },
+  { word: "教室后排", question: "坐在教室后排的你都在干什么？" },
+  { word: "再见室友", question: "最后一次离开宿舍时你回头看了吗？" }
+];
+
 const DB_CONFIG = {
   host: process.env.DB_HOST || "你数据库所在的主机的地址",
   user: process.env.DB_USER || "你的数据库用户",
@@ -53,6 +87,22 @@ async function initDB() {
     INDEX idx_ai_user_date (user_id, created_at),
     INDEX idx_ai_date (created_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  // Daily prompts (二期：每日一词)
+  await pool.query(`CREATE TABLE IF NOT EXISTS daily_prompts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    prompt_date DATE NOT NULL UNIQUE,
+    word VARCHAR(20) NOT NULL,
+    question VARCHAR(200) NOT NULL,
+    source ENUM('ai','manual','pool') NOT NULL DEFAULT 'manual',
+    created_by INT DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  // Add prompt_id to entries if not exists
+  try {
+    await pool.query("ALTER TABLE entries ADD COLUMN prompt_id INT DEFAULT NULL");
+  } catch (e) { /* column already exists */ }
 }
 
 // Password hashing
@@ -602,7 +652,7 @@ async function handleAPI(req, res, urlPath) {
       const user = await getAuthUser(req);
       if (!user) return jsonResponse(res, { error: "请先登录" }, 401);
 
-      const { keyword, story, image_url, category } = await parseBody(req);
+      const { keyword, story, image_url, category, prompt_id } = await parseBody(req);
       if (!keyword || keyword.trim().length === 0) {
         return jsonResponse(res, { error: "关键词不能为空" }, 400);
       }
@@ -616,14 +666,24 @@ async function handleAPI(req, res, urlPath) {
       const img = (typeof image_url === "string" && image_url.startsWith("/uploads/") && !image_url.includes(".."))
         ? image_url : null;
 
+      // Validate prompt_id if provided (must be today's daily prompt)
+      let validPromptId = null;
+      if (prompt_id) {
+        const pid = parseInt(prompt_id, 10);
+        if (pid > 0) {
+          const [dpRows] = await pool.query("SELECT id FROM daily_prompts WHERE id = ? AND prompt_date = CURDATE()", [pid]);
+          if (dpRows.length) validPromptId = pid;
+        }
+      }
+
       // Check if new user (first 3 entries need review)
       const [userRows] = await pool.query("SELECT entry_count FROM users WHERE id = ?", [user.userId]);
       const entryCount = userRows[0]?.entry_count || 0;
       const status = entryCount < 3 ? "pending" : "published";
 
       const [result] = await pool.query(
-        "INSERT INTO entries (user_id, keyword, story, image_url, category, status) VALUES (?, ?, ?, ?, ?, ?)",
-        [user.userId, kw, typeof story === "string" ? story : "", img, cat, status]
+        "INSERT INTO entries (user_id, keyword, story, image_url, category, status, prompt_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [user.userId, kw, typeof story === "string" ? story : "", img, cat, status, validPromptId]
       );
       
       // Update user entry count
@@ -1008,6 +1068,83 @@ async function handleAPI(req, res, urlPath) {
         console.error("AI polish-story error:", e.message);
         return jsonResponse(res, { error: "小忆这会儿没想出来，你先自己写，或者再点一次" }, 503);
       }
+    }
+
+    // ===== 每日一词 (二期) =====
+
+    // Public: get today's daily prompt + response count
+    if (urlPath === "/api/daily-prompt" && method === "GET") {
+      const [rows] = await pool.query("SELECT * FROM daily_prompts WHERE prompt_date = CURDATE() LIMIT 1");
+      let prompt;
+      if (rows.length) {
+        prompt = rows[0];
+      } else {
+        // Fallback: rotate pool by day-of-year
+        const now = new Date();
+        const startOfYear = new Date(now.getFullYear(), 0, 0);
+        const dayOfYear = Math.floor((now - startOfYear) / 86400000);
+        const idx = dayOfYear % DAILY_PROMPT_POOL.length;
+        const fallback = DAILY_PROMPT_POOL[idx];
+        prompt = { id: null, word: fallback.word, question: fallback.question, source: "pool", prompt_date: now.toISOString().slice(0, 10) };
+      }
+      // Count responses for this prompt today
+      let responseCount = 0;
+      if (prompt.id) {
+        const [[{ cnt }]] = await pool.query(
+          "SELECT COUNT(*) as cnt FROM entries WHERE prompt_id = ? AND created_at >= CURDATE()",
+          [prompt.id]
+        );
+        responseCount = cnt;
+      }
+      return jsonResponse(res, { ...prompt, response_count: responseCount });
+    }
+
+    // Admin: generate 3 AI candidate prompts (no save)
+    if (urlPath === "/api/admin/daily-prompt/generate" && method === "POST") {
+      const user = await getAuthUser(req);
+      if (!user || user.role !== "admin") return jsonResponse(res, { error: "需要管理员权限" }, 403);
+      if (!ai.isAvailable()) return jsonResponse(res, { error: "小忆今天休息了，请手动填写话题" }, 503);
+
+      try {
+        const result = await ai.generateDailyPrompts();
+        return jsonResponse(res, result);
+      } catch (e) {
+        console.error("AI daily-prompt generate error:", e.message);
+        return jsonResponse(res, { error: "小忆没想出来，试试手动填写吧" }, 503);
+      }
+    }
+
+    // Admin: save a daily prompt for a specific date
+    if (urlPath === "/api/admin/daily-prompt" && method === "POST") {
+      const user = await getAuthUser(req);
+      if (!user || user.role !== "admin") return jsonResponse(res, { error: "需要管理员权限" }, 403);
+
+      const body = await parseBody(req);
+      const word = String(body.word || "").trim();
+      const question = String(body.question || "").trim();
+      const dateStr = String(body.date || "").trim();
+      const source = ["ai", "manual"].includes(body.source) ? body.source : "manual";
+
+      if (!word || word.length > 20) return jsonResponse(res, { error: "词条名1-20字" }, 400);
+      if (!question || question.length > 200) return jsonResponse(res, { error: "问题1-200字" }, 400);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return jsonResponse(res, { error: "日期格式应为 YYYY-MM-DD" }, 400);
+
+      // Upsert: same date overwrites
+      await pool.query(
+        `INSERT INTO daily_prompts (prompt_date, word, question, source, created_by) VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE word = VALUES(word), question = VALUES(question), source = VALUES(source), created_by = VALUES(created_by)`,
+        [dateStr, word, question, source, user.userId]
+      );
+      return jsonResponse(res, { message: "话题已保存", date: dateStr });
+    }
+
+    // Admin: delete a daily prompt (so fallback shows)
+    if (urlPath.match(/^\/api\/admin\/daily-prompt\/\d{4}-\d{2}-\d{2}$/) && method === "DELETE") {
+      const user = await getAuthUser(req);
+      if (!user || user.role !== "admin") return jsonResponse(res, { error: "需要管理员权限" }, 403);
+      const dateStr = urlPath.split("/").pop();
+      await pool.query("DELETE FROM daily_prompts WHERE prompt_date = ?", [dateStr]);
+      return jsonResponse(res, { message: "已删除，首页将显示兜底话题" });
     }
 
     // Stats endpoint
