@@ -1,0 +1,9 @@
+node_modules/
+uploads/
+*.log
+.DS_Store
+Thumbs.db
+
+# Deploy scripts (contain server credentials)
+.*.sh
+.askpass*

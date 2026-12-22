@@ -1,0 +1,25 @@
+{
+  "name": "campus-cloud-board",
+  "version": "1.0.0",
+  "description": "校园公开留言板：每个人写下校园里的一个词和一段故事，贴在软木板上；所有人都能来看，登录后可以留言、点赞、收藏。",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Swinter-l/mywebsiteall.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Swinter-l/mywebsiteall/issues"
+  },
+  "homepage": "https://github.com/Swinter-l/mywebsiteall#readme",
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}

@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#efe5d2">
+  <meta name="description" content="校园记忆墙：每个人写下校园里的一个词和一段故事，贴在墙上；所有人都能来看，登录后可以留言。">
+  <title>词云灵感 · 校园记忆 当前网站不招商</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect x='4' y='4' width='40' height='40' rx='5' fill='%23a83a2a'/%3E%3Ctext x='24' y='34' text-anchor='middle' font-size='26' font-family='KaiTi,serif' fill='%23fbf3e4'%3E忆%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fonts/lxgwwenkai.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Shared inline icon set (stroke icons, same family) -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 5 3 3v3H7v-3l3-3-1-5Z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v10l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 21v-6h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+</svg>
+
+<!-- ==================== AUTH MODAL ==================== -->
+<div class="auth-page" id="authPage" hidden>
+  <div class="auth-backdrop" data-auth-close></div>
+  <div class="auth-shell" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="auth-close" id="authCloseBtn" type="button" aria-label="关闭登录窗口">
+      <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <aside class="auth-poster" aria-hidden="true">
+      <div class="poster-top">
+        <span class="poster-stamp">
+          <svg viewBox="0 0 48 48">
+            <rect x="4.5" y="4.5" width="39" height="39" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+            <rect x="8.5" y="8.5" width="31" height="31" rx="2" fill="none" stroke="currentColor" stroke-width="1"/>
+            <text x="24" y="33" text-anchor="middle" font-size="23" font-weight="700" fill="currentColor" font-family="'Kaiti SC','STKaiti','KaiTi','Songti SC',serif">忆</text>
+          </svg>
+        </span>
+        <span class="poster-kicker">校园记忆墙</span>
+        <span class="poster-kicker">本网站不招商招坐骑</span>
+      </div>
+      <h2 class="poster-title">有些日子，<br>值得被一个词记住。</h2>
+      <div class="poster-notes">
+        <span class="poster-note n1">毕业季</span>
+        <span class="poster-note n2">食堂二楼</span>
+        <span class="poster-note n3">运动会</span>
+        <span class="poster-note n4">晚自习</span>
+        <span class="poster-note n5">室友</span>
+        <span class="poster-note n6">2026 届</span>
+      </div>
+      <p class="poster-foot">把你在校园里记得的那一天，留在这面墙上。</p>
+    </aside>
+    <section class="auth-card">
+      <p class="auth-kicker">词云灵感 · 留言板</p>
+      <h1 class="auth-title" id="authTitle">回到墙上</h1>
+      <p class="auth-sub" id="authSub">登录后，可以贴词条、留句话、收藏喜欢的记忆。</p>
+
+      <!-- Login form -->
+      <form class="auth-form" id="loginForm" autocomplete="off">
+        <div class="field">
+          <label for="loginUser">用户名</label>
+          <input class="input" id="loginUser" type="text" placeholder="你的用户名" required>
+          <p class="field-rules">3-20位字母、数字或下划线</p>
+        </div>
+        <div class="field field-password">
+          <label for="loginPass">密码</label>
+          <div class="input-wrap">
+            <input class="input" id="loginPass" type="password" placeholder="输入密码" required>
+            <button class="toggle-pw" type="button" aria-label="显示密码" data-target="loginPass"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+          </div>
+          <p class="field-rules">忘记密码可点下方「忘记密码」找回</p>
+        </div>
+        <p class="auth-hint" id="loginHint" hidden></p>
+        <button class="btn btn-primary auth-submit" type="submit">登录</button>
+        <p class="auth-switch">还没有账号？<button type="button" class="link-btn" id="showRegisterBtn">注册一个</button></p>
+        <p class="auth-switch"><button type="button" class="link-btn" id="showForgotBtn">忘记密码？</button></p>
+      </form>
+
+      <!-- Register form -->
+      <form class="auth-form" id="registerForm" hidden autocomplete="off">
+        <div class="field">
+          <label for="regUser">用户名</label>
+          <input class="input" id="regUser" type="text" placeholder="3-20位字母、数字或下划线" required>
+          <p class="field-rules">3-20位，只能用字母、数字、下划线</p>
+        </div>
+        <div class="field">
+          <label for="regNick">昵称</label>
+          <input class="input" id="regNick" type="text" placeholder="墙上显示的名字" required maxlength="12">
+          <p class="field-rules">1-12个字，会显示在词条旁边</p>
+        </div>
+        <div class="field field-password">
+          <label for="regPass">密码</label>
+          <div class="input-wrap">
+            <input class="input" id="regPass" type="password" placeholder="至少8位" required minlength="8">
+            <button class="toggle-pw" type="button" aria-label="显示密码" data-target="regPass"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+          </div>
+          <p class="field-rules">至少 8 位，建议混合字母和数字</p>
+          <div class="pw-strength" id="regPwStrength" hidden><div class="pw-bar"></div><span class="pw-label"></span></div>
+        </div>
+        <div class="field field-password">
+          <label for="regPass2">确认密码</label>
+          <div class="input-wrap">
+            <input class="input" id="regPass2" type="password" placeholder="再输入一次" required>
+            <button class="toggle-pw" type="button" aria-label="显示密码" data-target="regPass2"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+          </div>
+          <p class="field-rules">必须和上面的密码一致</p>
+        </div>
+        <p class="auth-hint" id="regHint" hidden></p>
+        <button class="btn btn-primary auth-submit" type="submit">注册并上墙</button>
+        <p class="auth-switch">已经贴过词？<button type="button" class="link-btn" id="showLoginBtn">去登录</button></p>
+      </form>
+
+      <!-- Forgot password form -->
+      <form class="auth-form" id="forgotForm" hidden autocomplete="off">
+        <div class="field">
+          <label for="forgotUser">用户名</label>
+          <input class="input" id="forgotUser" type="text" placeholder="你的用户名" required>
+          <p class="field-rules">输入注册时的用户名</p>
+        </div>
+        <p class="auth-hint" id="forgotHint" hidden></p>
+        <button class="btn btn-primary auth-submit" type="submit" id="forgotSubmitBtn">获取重置码</button>
+        <div class="field" id="resetCodeField" hidden>
+          <label for="resetCode">重置码</label>
+          <input class="input" id="resetCode" type="text" placeholder="64位重置码" required>
+          <p class="field-rules">联系管理员获取重置码后填入</p>
+        </div>
+        <div class="field field-password" id="resetPassField" hidden>
+          <label for="resetNewPass">新密码</label>
+          <div class="input-wrap">
+            <input class="input" id="resetNewPass" type="password" placeholder="至少8位" required minlength="8">
+            <button class="toggle-pw" type="button" aria-label="显示密码" data-target="resetNewPass"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+          </div>
+          <p class="field-rules">至少 8 位，设置后旧密码失效</p>
+        </div>
+        <button class="btn btn-primary auth-submit" type="submit" id="resetSubmitBtn" hidden>重置密码</button>
+        <p class="auth-switch"><button type="button" class="link-btn" id="backToLoginBtn">返回登录</button></p>
+      </form>
+      <button type="button" class="link-btn auth-browse" id="authBrowseBtn">先随便看看，不登录</button>
+    </section>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP ==================== -->
+<div class="app" id="app">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="回到词云">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48">
+          <rect x="4.5" y="4.5" width="39" height="39" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <rect x="8.5" y="8.5" width="31" height="31" rx="2" fill="none" stroke="currentColor" stroke-width="1"/>
+          <text x="24" y="33" text-anchor="middle" font-size="23" font-weight="700" fill="currentColor" font-family="'Kaiti SC','STKaiti','KaiTi','Songti SC',serif">忆</text>
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <div class="brand-name">词云灵感</div>
+        <div class="brand-sub">校园记忆墙</div>
+      </div>
+    </div>
+
+    <nav class="view-tabs" aria-label="视图切换">
+      <button class="view-tab active" data-view="cloud" type="button">词云</button>
+      <button class="view-tab" data-view="feed" type="button">留言板</button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="search-box" id="searchBox">
+        <svg class="ico search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input class="search-input" id="searchInput" type="search" placeholder="找一段记忆…" aria-label="搜索词条、故事或作者">
+      </div>
+      <button class="btn btn-primary btn-publish" id="publishBtn" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+        <span>贴一个词</span>
+      </button>
+      <div class="header-auth-group">
+        <button class="icon-btn notif-btn" id="notifBtn" type="button" aria-label="通知" title="通知" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-bell"></use></svg>
+          <span class="notif-badge" id="notifBadge" hidden>0</span>
+        </button>
+        <button class="btn btn-ghost btn-sm login-btn" id="loginBtn" type="button" style="visibility:hidden">登录</button>
+        <button class="icon-btn avatar-btn" id="avatarBtn" type="button" aria-label="个人中心" title="个人中心" hidden>
+          <img class="header-avatar-img" id="headerAvatarImg" hidden alt="">
+          <span class="avatar-circle" id="avatarCircle">U</span>
+        </button>
+        <button class="icon-btn" id="adminBtn" type="button" aria-label="管理后台" title="管理后台" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg>
+        </button>
+        <button class="icon-btn" id="logoutBtn" type="button" aria-label="退出登录" title="退出登录" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-logout"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== CLOUD VIEW ===== -->
+  <main class="view-panel active" id="cloudView" aria-label="词云视图">
+    <section class="cloud-intro">
+      <p class="eyebrow">校园记忆墙 · 把日子贴在这里</p>
+      <h1>有些日子，值得被一个词记住</h1>
+      <p class="cloud-lede">词越大，是被更多人提起的校园瞬间。点一个词，看看它背后的故事。</p>
+    </section>
+    <div class="cloud-board">
+      <div class="cloud-field" id="cloudField"></div>
+    </div>
+    <div class="cloud-pager" id="cloudPager" hidden>
+      <button class="cloud-pager-btn" id="cloudPrevBtn" type="button" aria-label="上一页">
+        <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+      </button>
+      <span class="cloud-pager-info" id="cloudPagerInfo"></span>
+      <button class="cloud-pager-btn" id="cloudNextBtn" type="button" aria-label="下一页">
+        <svg class="ico" aria-hidden="true" style="transform:scaleX(-1)"><use href="#i-arrow-left"></use></svg>
+      </button>
+    </div>
+    <div class="empty-cloud" id="emptyCloud" hidden>
+      <div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#i-note"></use></svg></div>
+      <h2>墙上还空着</h2>
+      <p>来贴第一张便签，写下你在校园里记得的那一天。</p>
+      <button class="btn btn-primary" id="emptyPublishBtn" type="button">贴第一个词</button>
+    </div>
+  </main>
+
+  <!-- ===== FEED VIEW ===== -->
+  <main class="view-panel" id="feedView" aria-label="留言板视图">
+    <div class="feed-toolbar">
+      <div class="feed-search-mobile" id="feedSearchMobile" hidden>
+        <svg class="search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input class="search-input" id="feedSearchInputMobile" type="search" placeholder="搜索词条、故事或作者…" aria-label="留言板搜索">
+        <button class="feed-search-clear" id="feedSearchClearMobile" type="button" aria-label="清除搜索" hidden><svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="feed-filters">
+        <button class="filter-chip active" data-filter="all" type="button">全部</button>
+        <button class="filter-chip" data-filter="活动" type="button">活动</button>
+        <button class="filter-chip" data-filter="学习" type="button">学习</button>
+        <button class="filter-chip" data-filter="社团" type="button">社团</button>
+        <button class="filter-chip" data-filter="生活" type="button">生活</button>
+        <button class="filter-chip" data-filter="心情" type="button">心情</button>
+        <button class="filter-chip" data-filter="其他" type="button">其他</button>
+      </div>
+      <div class="feed-sort">
+        <button class="sort-btn active" data-sort="latest" type="button">最新</button>
+        <button class="sort-btn" data-sort="hot" type="button">最热</button>
+      </div>
+    </div>
+    <p class="search-result-count" id="searchResultCount" hidden></p>
+    <div class="feed-grid" id="feedGrid"></div>
+    <div class="feed-empty" id="feedEmpty" hidden>
+      <p id="feedEmptyText">这里还没有人贴词条。</p>
+      <button class="btn btn-primary btn-sm" id="feedEmptyPublishBtn" type="button">贴第一个词</button>
+      <button class="btn btn-soft btn-sm" id="feedClearSearchBtn" type="button" hidden>清除筛选条件</button>
+    </div>
+  </main>
+
+  <!-- ===== ENTRY DETAIL VIEW ===== -->
+  <main class="view-panel" id="detailView" aria-label="词条详情">
+    <button class="back-link" id="detailBackBtn" type="button">
+      <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 回到留言板
+    </button>
+    <article class="entry-detail" id="entryDetail"></article>
+    <section class="comment-section" id="commentSection">
+      <h3 class="comment-heading">说说你最难忘的那一刻</h3>
+      <div class="comment-compose" id="commentCompose">
+        <p class="field-rules">最多 500 字，请文明发言。Ctrl+Enter 发送。</p>
+        <textarea class="input comment-input" id="commentInput" placeholder="写一句留言…（Ctrl+Enter 发送）" rows="3" maxlength="500"></textarea>
+        <button class="btn btn-primary btn-sm" id="commentSubmitBtn" type="button">发布留言</button>
+      </div>
+      <p class="comment-login-hint" id="commentLoginHint" hidden>
+        <button type="button" class="link-btn" id="commentLoginLink">登录</button>后即可留言
+      </p>
+      <div class="comment-list" id="commentList"></div>
+    </section>
+  </main>
+
+  <!-- ===== PUBLISH VIEW ===== -->
+  <main class="view-panel" id="publishView" aria-label="发布词条">
+    <button class="back-link" id="publishBackBtn" type="button">
+      <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 收起
+    </button>
+    <div class="publish-shell">
+      <h1 class="publish-title">贴一张新的便签</h1>
+      <p class="publish-sub">一个词，一段故事。新账号的前 3 条会先由管理员看一眼。</p>
+      <form class="publish-form" id="publishForm">
+        <div class="field">
+          <label for="pubWord">关键词 <span class="required">*</span></label>
+          <input class="input" id="pubWord" type="text" placeholder="例如：运动会、期末周、毕业季" required maxlength="20">
+          <small class="field-hint">最多20字</small>
+          <p class="field-warn" id="pubWordWarn" hidden>已有同名词条，<button type="button" class="link-btn" id="pubWordLink">去看看</button>或继续发布</p>
+        </div>
+        <div class="field">
+          <label for="pubImage">配图 <span class="optional">(可选)</span></label>
+          <div class="image-upload" id="imageUpload">
+            <input type="file" id="pubImage" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <div class="upload-placeholder" id="uploadPlaceholder">
+              <svg class="ico" aria-hidden="true"><use href="#i-image"></use></svg>
+              <span>把照片拖到这里，或点击上传</span>
+              <small>JPG / PNG / WebP / GIF，最大 5MB</small>
+            </div>
+            <img class="upload-preview" id="uploadPreview" hidden alt="预览">
+            <button class="upload-remove" id="uploadRemove" type="button" hidden aria-label="移除图片">
+              <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="pubStory">故事</label>
+          <textarea class="input" id="pubStory" placeholder="讲讲这个词背后的故事（可不填）…" rows="6" maxlength="10000"></textarea>
+          <small class="field-hint">0-10000字，可不填 · <span id="storyCount">0</span>/10000</small>
+        </div>
+        <div class="field">
+          <label for="pubCategory">分类 <span class="required">*</span></label>
+          <select class="input select" id="pubCategory" required>
+            <option value="">选择分类…</option>
+            <option value="活动">活动</option>
+            <option value="学习">学习</option>
+            <option value="社团">社团</option>
+            <option value="生活">生活</option>
+            <option value="心情">心情</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="field field-check">
+          <label class="check-label">
+            <input type="checkbox" id="pubAgree" required>
+            <span>我已阅读并同意<a href="#" class="link-btn" id="rulesLink">内容规则</a>，不上传他人隐私信息</span>
+          </label>
+        </div>
+        <div class="publish-actions">
+          <button class="btn btn-soft" id="pubPreviewBtn" type="button">预览</button>
+          <button class="btn btn-primary" type="submit">贴到墙上</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <!-- ===== PROFILE VIEW ===== -->
+  <!-- ===== PROFILE VIEW (self + others) ===== -->
+  <main class="view-panel" id="profileView" aria-label="个人中心">
+    <button class="back-link" id="profileBackBtn" type="button">
+      <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 返回
+    </button>
+    <div class="profile-header">
+      <div class="profile-avatar-wrap">
+        <img class="profile-avatar-img" id="profileAvatarImg" hidden alt="">
+        <div class="profile-avatar" id="profileAvatar">U</div>
+        <button class="avatar-change-btn" id="avatarChangeBtn" type="button" title="更换头像" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-edit"></use></svg>
+        </button>
+      </div>
+      <div class="profile-info">
+        <h1 class="profile-nick" id="profileNick">用户</h1>
+        <p class="profile-user" id="profileUser">@user</p>
+        <p class="profile-meta" id="profileMeta" hidden></p>
+      </div>
+      <button class="btn btn-soft btn-sm" id="editProfileBtn" type="button">编辑资料</button>
+    </div>
+    <nav class="profile-tabs" id="profileTabs">
+      <button class="profile-tab active" data-ptab="entries" type="button">词条</button>
+      <button class="profile-tab" data-ptab="comments" type="button">留言</button>
+      <button class="profile-tab" data-ptab="favorites" type="button">收藏</button>
+    </nav>
+    <div class="profile-content" id="profileContent"></div>
+  </main>
+
+  <!-- ===== AVATAR PICKER MODAL ===== -->
+  <div class="modal-overlay" id="avatarModal" hidden>
+    <div class="modal-card avatar-modal-card" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
+      <button class="modal-close" id="avatarModalClose" type="button" aria-label="关闭">
+        <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+      <h2 class="modal-title" id="avatarModalTitle">选择头像</h2>
+      <div class="avatar-section">
+        <h3 class="avatar-section-title">上传照片</h3>
+        <p class="field-hint">JPG/PNG，最大 2MB，会自动裁剪为正方形</p>
+        <input type="file" id="avatarFileInput" accept=".jpg,.jpeg,.png" hidden>
+        <button class="btn btn-soft btn-sm" id="avatarUploadBtn" type="button">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg> 选择图片
+        </button>
+      </div>
+      <div class="avatar-section">
+        <h3 class="avatar-section-title">内置头像</h3>
+        <div class="avatar-builtin-grid" id="avatarBuiltinGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ADMIN VIEW ===== -->
+  <main class="view-panel" id="adminView" aria-label="管理后台">
+    <button class="back-link" id="adminBackBtn" type="button">
+      <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 返回
+    </button>
+    <h1 class="admin-title">管理后台</h1>
+    <div class="admin-stats-bar" id="adminStatsBar"></div>
+    <nav class="admin-tabs">
+      <button class="admin-tab active" data-atab="review" type="button">待审核</button>
+      <button class="admin-tab" data-atab="reports" type="button">举报处理</button>
+      <button class="admin-tab" data-atab="comments" type="button">评论管理</button>
+      <button class="admin-tab" data-atab="users" type="button">用户管理</button>
+      <button class="admin-tab" data-atab="logs" type="button">操作日志</button>
+    </nav>
+    <div class="admin-content" id="adminContent"></div>
+  </main>
+
+</div>
+
+<!-- ===== EDIT PROFILE MODAL ===== -->
+<div class="modal" id="profileModal" hidden>
+  <div class="modal-backdrop" data-profile-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <button class="modal-close" id="profileModalClose" type="button" aria-label="关闭">
+      <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <h2 class="modal-title" id="profileModalTitle">编辑资料</h2>
+    <form id="profileForm" autocomplete="off">
+      <div class="field">
+        <label for="editNick">昵称</label>
+        <input class="input" id="editNick" type="text" required maxlength="12">
+        <p class="field-rules">1-12个字，会显示在词条旁边</p>
+      </div>
+      <div class="field field-password">
+        <label for="editCurPass">当前密码 <span class="optional">(修改密码时才填)</span></label>
+        <div class="input-wrap">
+          <input class="input" id="editCurPass" type="password" autocomplete="current-password">
+          <button class="toggle-pw" type="button" aria-label="显示密码" data-target="editCurPass"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+        </div>
+        <p class="field-rules">只在要改密码时填写</p>
+      </div>
+      <div class="field field-password">
+        <label for="editNewPass">新密码</label>
+        <div class="input-wrap">
+          <input class="input" id="editNewPass" type="password" placeholder="至少8位" minlength="8" autocomplete="new-password">
+          <button class="toggle-pw" type="button" aria-label="显示密码" data-target="editNewPass"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+        </div>
+        <p class="field-rules">至少 8 位，设置后旧密码失效</p>
+        <div class="pw-strength" id="editPwStrength" hidden><div class="pw-bar"></div><span class="pw-label"></span></div>
+      </div>
+      <div class="field field-password">
+        <label for="editNewPass2">确认新密码</label>
+        <div class="input-wrap">
+          <input class="input" id="editNewPass2" type="password" placeholder="再输入一次" autocomplete="new-password">
+          <button class="toggle-pw" type="button" aria-label="显示密码" data-target="editNewPass2"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+        </div>
+        <p class="field-rules">必须和上面的新密码一致</p>
+      </div>
+      <p class="auth-hint" id="profileHint" hidden></p>
+      <div class="publish-actions">
+        <button class="btn btn-soft" id="profileCancelBtn" type="button">取消</button>
+        <button class="btn btn-primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
