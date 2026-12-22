@@ -5,15 +5,15 @@ const https = require("https");
 const http = require("http");
 
 // --- Configuration (env only, never hardcode keys) ---
-const API_KEY = process.env.DEEPSEEK_API_KEY || "";
-const MODEL = process.env.DEEPSEEK_MODEL || "deepseek-flash";
+const API_KEY = process.env.ZHIPU_API_KEY || "";
+const MODEL = process.env.ZHIPU_MODEL || "glm-4-flash";
 const DAILY_LIMIT = parseInt(process.env.AI_DAILY_LIMIT || "200", 10);
 const USER_DAILY_LIMIT = 20;
 const TIMEOUT_MS = 20000;
 
-// DeepSeek API endpoint
-const API_HOST = "api.deepseek.com";
-const API_PATH = "/v1/chat/completions";
+// 智谱 BigModel API endpoint (GLM-4-Flash 永久免费)
+const API_HOST = "open.bigmodel.cn";
+const API_PATH = "/api/paas/v4/chat/completions";
 
 /**
  * Check if AI is available (key configured)
@@ -23,7 +23,7 @@ function isAvailable() {
 }
 
 /**
- * Call DeepSeek chat completion
+ * Call Zhipu GLM chat completion
  * @param {string} systemPrompt
  * @param {string} userContent
  * @param {object} opts - { temperature, maxTokens }
@@ -40,8 +40,7 @@ function callModel(systemPrompt, userContent, opts = {}) {
         { role: "user", content: userContent }
       ],
       temperature: opts.temperature ?? 0.7,
-      max_tokens: opts.maxTokens ?? 300,
-      thinking: { type: "disabled" }
+      max_tokens: opts.maxTokens ?? 300
     });
 
     const reqOpts = {
