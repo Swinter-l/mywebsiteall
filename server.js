@@ -2,6 +2,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const ai = require("./ai");
 
 // MySQL connection using mysql2 (pure JS, no native deps)
 let mysql;
@@ -41,6 +42,16 @@ async function initDB() {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
     INDEX idx_sessions_user (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  // AI usage logs (no user content stored)
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_usage_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    feature VARCHAR(32) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ai_user_date (user_id, created_at),
+    INDEX idx_ai_date (created_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
@@ -917,6 +928,86 @@ async function handleAPI(req, res, urlPath) {
         "SELECT l.*, u.nickname as admin_name FROM operation_logs l JOIN users u ON l.admin_id = u.id ORDER BY l.created_at DESC LIMIT 100"
       );
       return jsonResponse(res, { logs: rows });
+    }
+
+    // ===== AI: 守墙人小忆 (一期) =====
+
+    // AI availability check (public, for frontend to show/hide buttons)
+    if (urlPath === "/api/ai/status" && method === "GET") {
+      return jsonResponse(res, { available: ai.isAvailable() });
+    }
+
+    // AI: suggest word candidates
+    if (urlPath === "/api/ai/suggest-word" && method === "POST") {
+      const user = await getAuthUser(req);
+      if (!user) return jsonResponse(res, { error: "请先登录" }, 401);
+      if (!ai.isAvailable()) return jsonResponse(res, { error: "小忆今天休息了" }, 503);
+
+      const body = await parseBody(req);
+      const story = (body.story || "").trim();
+      if (story.length < 4) return jsonResponse(res, { error: "先随便写一句那天发生了什么" }, 400);
+      if (story.length > 500) return jsonResponse(res, { error: "只取前500字就好" }, 400);
+
+      // Check per-user daily limit
+      const [[{ cnt: userCnt }]] = await pool.query(
+        "SELECT COUNT(*) as cnt FROM ai_usage_logs WHERE user_id = ? AND created_at >= CURDATE()",
+        [user.userId]
+      );
+      if (userCnt >= ai.USER_DAILY_LIMIT) return jsonResponse(res, { error: "今天想太多次啦，明天再来" }, 429);
+
+      // Check global daily limit
+      const [[{ cnt: globalCnt }]] = await pool.query(
+        "SELECT COUNT(*) as cnt FROM ai_usage_logs WHERE created_at >= CURDATE()"
+      );
+      if (globalCnt >= ai.DAILY_LIMIT) return jsonResponse(res, { error: "小忆今天休息了" }, 503);
+
+      try {
+        // Get existing keywords to avoid duplicates
+        const [existingRows] = await pool.query("SELECT DISTINCT keyword FROM entries WHERE status = 'published' LIMIT 200");
+        const existingWords = existingRows.map(r => r.keyword);
+
+        const result = await ai.suggestWord(story, existingWords);
+        // Log usage only on success
+        await pool.query("INSERT INTO ai_usage_logs (user_id, feature) VALUES (?, ?)", [user.userId, "suggest-word"]);
+        return jsonResponse(res, result);
+      } catch (e) {
+        console.error("AI suggest-word error:", e.message);
+        return jsonResponse(res, { error: "小忆这会儿没想出来，你先自己写，或者再点一次" }, 503);
+      }
+    }
+
+    // AI: polish story
+    if (urlPath === "/api/ai/polish-story" && method === "POST") {
+      const user = await getAuthUser(req);
+      if (!user) return jsonResponse(res, { error: "请先登录" }, 401);
+      if (!ai.isAvailable()) return jsonResponse(res, { error: "小忆今天休息了" }, 503);
+
+      const body = await parseBody(req);
+      const story = (body.story || "").trim();
+      if (story.length < 20) return jsonResponse(res, { error: "再多写两句，我才顺得动" }, 400);
+      if (story.length > 2000) return jsonResponse(res, { error: "这篇够完整了，不用顺" }, 400);
+
+      // Check per-user daily limit
+      const [[{ cnt: userCnt }]] = await pool.query(
+        "SELECT COUNT(*) as cnt FROM ai_usage_logs WHERE user_id = ? AND created_at >= CURDATE()",
+        [user.userId]
+      );
+      if (userCnt >= ai.USER_DAILY_LIMIT) return jsonResponse(res, { error: "今天想太多次啦，明天再来" }, 429);
+
+      // Check global daily limit
+      const [[{ cnt: globalCnt }]] = await pool.query(
+        "SELECT COUNT(*) as cnt FROM ai_usage_logs WHERE created_at >= CURDATE()"
+      );
+      if (globalCnt >= ai.DAILY_LIMIT) return jsonResponse(res, { error: "小忆今天休息了" }, 503);
+
+      try {
+        const result = await ai.polishStory(story);
+        await pool.query("INSERT INTO ai_usage_logs (user_id, feature) VALUES (?, ?)", [user.userId, "polish-story"]);
+        return jsonResponse(res, result);
+      } catch (e) {
+        console.error("AI polish-story error:", e.message);
+        return jsonResponse(res, { error: "小忆这会儿没想出来，你先自己写，或者再点一次" }, 503);
+      }
     }
 
     // Stats endpoint

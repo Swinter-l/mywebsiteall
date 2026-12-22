@@ -37,6 +37,7 @@
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></symbol>
 </svg>
 
 <!-- ==================== AUTH MODAL ==================== -->
@@ -301,9 +302,25 @@
       <form class="publish-form" id="publishForm">
         <div class="field">
           <label for="pubWord">关键词 <span class="required">*</span></label>
-          <input class="input" id="pubWord" type="text" placeholder="例如：运动会、期末周、毕业季" required maxlength="20">
+          <div class="field-with-ai">
+            <input class="input" id="pubWord" type="text" placeholder="例如：运动会、期末周、毕业季" required maxlength="20">
+            <button class="ai-btn" id="aiSuggestBtn" type="button" hidden title="小忆帮你想个词">
+              <svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg> 帮我想个词
+            </button>
+          </div>
           <small class="field-hint">最多20字</small>
           <p class="field-warn" id="pubWordWarn" hidden>已有同名词条，<button type="button" class="link-btn" id="pubWordLink">去看看</button>或继续发布</p>
+          <!-- AI suggest note -->
+          <div class="ai-note" id="aiSuggestNote" hidden>
+            <div class="ai-note-header">
+              <span class="ai-note-label">小忆帮想的，可改</span>
+              <button class="ai-note-close" id="aiSuggestClose" type="button" aria-label="关闭">&times;</button>
+            </div>
+            <div class="ai-note-body" id="aiSuggestBody"></div>
+            <div class="ai-note-footer">
+              <button class="btn btn-soft ai-refresh-btn" id="aiSuggestRefresh" type="button">换一批</button>
+            </div>
+          </div>
         </div>
         <div class="field">
           <label for="pubImage">配图 <span class="optional">(可选)</span></label>
@@ -323,7 +340,25 @@
         <div class="field">
           <label for="pubStory">故事</label>
           <textarea class="input" id="pubStory" placeholder="讲讲这个词背后的故事（可不填）…" rows="6" maxlength="10000"></textarea>
-          <small class="field-hint">0-10000字，可不填 · <span id="storyCount">0</span>/10000</small>
+          <div class="field-story-actions">
+            <small class="field-hint">0-10000字，可不填 · <span id="storyCount">0</span>/10000</small>
+            <button class="ai-btn" id="aiPolishBtn" type="button" hidden title="小忆帮你顺一下">
+              <svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg> 顺一下
+            </button>
+            <button class="ai-undo-btn" id="aiPolishUndo" type="button" hidden>恢复原文</button>
+          </div>
+          <!-- AI polish note -->
+          <div class="ai-note" id="aiPolishNote" hidden>
+            <div class="ai-note-header">
+              <span class="ai-note-label">小忆整理的</span>
+              <button class="ai-note-close" id="aiPolishClose" type="button" aria-label="关闭">&times;</button>
+            </div>
+            <div class="ai-note-body ai-polish-preview" id="aiPolishBody"></div>
+            <div class="ai-note-footer">
+              <button class="btn btn-primary ai-use-btn" id="aiPolishUse" type="button">用这版</button>
+              <button class="btn btn-soft" id="aiPolishKeep" type="button">还是用我的</button>
+            </div>
+          </div>
         </div>
         <div class="field">
           <label for="pubCategory">分类 <span class="required">*</span></label>

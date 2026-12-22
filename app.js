@@ -461,6 +461,8 @@
       closeNotifPanel();
       notifBadge.hidden = true;
     }
+    // Update AI button visibility on login/logout
+    if (typeof checkAiStatus === "function") checkAiStatus();
   }
 
   loginBtn.onclick = () => openAuth();
@@ -1289,6 +1291,7 @@
       clearUpload();
       $("#storyCount").textContent = "0";
       $("#pubWordWarn").hidden = true;
+      origPublishReset();
       toast(data.message || "贴好了");
 
       if (data.status === "pending") {
@@ -1867,12 +1870,142 @@
     }
   });
 
+  /* ===== AI 守墙人小忆 (一期) ===== */
+  let aiAvailable = false;
+  let polishOriginalStory = null; // for undo
+
+  async function checkAiStatus() {
+    try {
+      const data = await api("/ai/status");
+      aiAvailable = !!data.available;
+    } catch (e) { aiAvailable = false; }
+    // Show/hide AI buttons based on availability + login
+    const show = aiAvailable && !!currentUser;
+    $("#aiSuggestBtn").hidden = !show;
+    $("#aiPolishBtn").hidden = !show;
+  }
+
+  // --- Suggest Word ---
+  $("#aiSuggestBtn").onclick = async () => {
+    const story = $("#pubStory").value.trim();
+    if (story.length < 4) { toast("先随便写一句那天发生了什么"); return; }
+    const btn = $("#aiSuggestBtn");
+    const note = $("#aiSuggestNote");
+    const body = $("#aiSuggestBody");
+    btn.disabled = true;
+    note.hidden = false;
+    body.innerHTML = '<div class="ai-loading">小忆在想…</div>';
+    try {
+      const data = await api("/ai/suggest-word", { method: "POST", body: JSON.stringify({ story: story.slice(0, 500) }) });
+      renderCandidates(data.candidates);
+    } catch (err) {
+      if (err.status === 429 || err.status === 503) {
+        body.textContent = err.message;
+      } else if (err.status === 401) {
+        note.hidden = true; openAuth("publish", "登录后才能用小忆。");
+      } else {
+        body.textContent = err.message || "小忆这会儿没想出来，你先自己写，或者再点一次";
+      }
+    } finally { btn.disabled = false; }
+  };
+
+  function renderCandidates(candidates) {
+    const body = $("#aiSuggestBody");
+    body.innerHTML = "";
+    candidates.forEach((c) => {
+      const div = document.createElement("div");
+      div.className = "ai-candidate";
+      div.innerHTML = `<span class="ai-candidate-word">${esc(c.word)}</span><span class="ai-candidate-reason">${esc(c.reason)}</span>`;
+      div.onclick = () => {
+        $("#pubWord").value = c.word;
+        $("#pubWord").dispatchEvent(new Event("input"));
+        $("#aiSuggestNote").hidden = true;
+        toast("已填入，还可以改");
+      };
+      body.appendChild(div);
+    });
+  }
+
+  $("#aiSuggestRefresh").onclick = () => $("#aiSuggestBtn").click();
+  $("#aiSuggestClose").onclick = () => { $("#aiSuggestNote").hidden = true; };
+
+  // --- Polish Story ---
+  $("#aiPolishBtn").onclick = async () => {
+    const story = $("#pubStory").value.trim();
+    if (story.length < 20) { toast("再多写两句，我才顺得动"); return; }
+    if (story.length > 2000) { toast("这篇够完整了，不用顺"); return; }
+    const btn = $("#aiPolishBtn");
+    const note = $("#aiPolishNote");
+    const body = $("#aiPolishBody");
+    btn.disabled = true;
+    note.hidden = false;
+    body.textContent = "小忆在想…";
+    body.classList.add("ai-loading");
+    try {
+      const data = await api("/ai/polish-story", { method: "POST", body: JSON.stringify({ story }) });
+      body.classList.remove("ai-loading");
+      body.textContent = data.polished;
+      // Store for use/undo
+      note.dataset.polished = data.polished;
+    } catch (err) {
+      body.classList.remove("ai-loading");
+      if (err.status === 429 || err.status === 503) {
+        body.textContent = err.message;
+      } else if (err.status === 401) {
+        note.hidden = true; openAuth("publish", "登录后才能用小忆。");
+      } else {
+        body.textContent = err.message || "小忆这会儿没想出来，你先自己写，或者再点一次";
+      }
+    } finally { btn.disabled = false; }
+  };
+
+  $("#aiPolishUse").onclick = () => {
+    const polished = $("#aiPolishNote").dataset.polished;
+    if (!polished) return;
+    polishOriginalStory = $("#pubStory").value;
+    $("#pubStory").value = polished;
+    $("#storyCount").textContent = polished.length;
+    $("#aiPolishNote").hidden = true;
+    $("#aiPolishUndo").hidden = false;
+    toast("已替换，可恢复原文");
+  };
+
+  $("#aiPolishKeep").onclick = () => { $("#aiPolishNote").hidden = true; };
+  $("#aiPolishClose").onclick = () => { $("#aiPolishNote").hidden = true; };
+
+  $("#aiPolishUndo").onclick = () => {
+    if (polishOriginalStory !== null) {
+      $("#pubStory").value = polishOriginalStory;
+      $("#storyCount").textContent = polishOriginalStory.length;
+      polishOriginalStory = null;
+    }
+    $("#aiPolishUndo").hidden = true;
+    toast("已恢复原文");
+  };
+
+  // Hide undo when user manually edits after polish
+  $("#pubStory").addEventListener("input", () => {
+    if (polishOriginalStory !== null && $("#pubStory").value !== $("#aiPolishNote").dataset.polished) {
+      polishOriginalStory = null;
+      $("#aiPolishUndo").hidden = true;
+    }
+  });
+
+  // Reset AI state on form reset/publish success
+  const origPublishReset = () => {
+    $("#aiSuggestNote").hidden = true;
+    $("#aiPolishNote").hidden = true;
+    $("#aiPolishUndo").hidden = true;
+    polishOriginalStory = null;
+  };
+
   /* ---------- Boot ---------- */
   async function boot() {
     await checkAuth();
     updateHeader();
     renderCloud();
     handleHashRoute();
+    checkAiStatus();
   }
 
   boot();
