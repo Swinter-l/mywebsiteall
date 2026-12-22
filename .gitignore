@@ -7,3 +7,7 @@ Thumbs.db
 # Deploy scripts (contain server credentials)
 .*.sh
 .askpass*
+
+# Environment secrets
+.env
+.env.*
