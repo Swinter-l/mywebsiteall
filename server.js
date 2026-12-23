@@ -103,6 +103,16 @@ async function initDB() {
   try {
     await pool.query("ALTER TABLE entries ADD COLUMN prompt_id INT DEFAULT NULL");
   } catch (e) { /* column already exists */ }
+
+  // Entry AI notes (三期：墙边话)
+  await pool.query(`CREATE TABLE IF NOT EXISTS entry_ai_notes (
+    entry_id INT PRIMARY KEY,
+    summary VARCHAR(200) DEFAULT NULL,
+    question VARCHAR(300) DEFAULT NULL,
+    related_json TEXT DEFAULT NULL,
+    comment_count_snapshot INT NOT NULL DEFAULT 0,
+    generated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
 // Password hashing
@@ -112,6 +122,34 @@ function hashPassword(pwd) {
 
 function verifyPassword(pwd, hash) {
   return hashPassword(pwd) === hash;
+}
+
+// ===== Async AI note generation helper (三期) =====
+async function generateEntryNoteAsync(entryId, force = false) {
+  if (!ai.isAvailable()) return;
+  const [entryRows] = await pool.query("SELECT id, keyword, story, category, comment_count FROM entries WHERE id = ? AND status = 'published'", [entryId]);
+  if (!entryRows.length) return;
+  const entry = entryRows[0];
+
+  // Get comments
+  const [commentRows] = await pool.query("SELECT content FROM comments WHERE entry_id = ? ORDER BY created_at DESC LIMIT 10", [entryId]);
+  const comments = commentRows.map(r => r.content);
+
+  // Get candidate related entries: same category first, then others, exclude self, published only
+  const [candidates] = await pool.query(
+    `SELECT id, keyword, category FROM entries WHERE status = 'published' AND id != ? ORDER BY (category = ?) DESC, likes DESC LIMIT 10`,
+    [entryId, entry.category]
+  );
+
+  const result = await ai.generateEntryNote(entry, comments, candidates);
+
+  // Upsert cache
+  await pool.query(
+    `INSERT INTO entry_ai_notes (entry_id, summary, question, related_json, comment_count_snapshot, generated_at)
+     VALUES (?, ?, ?, ?, ?, NOW())
+     ON DUPLICATE KEY UPDATE summary = VALUES(summary), question = VALUES(question), related_json = VALUES(related_json), comment_count_snapshot = VALUES(comment_count_snapshot), generated_at = NOW()`,
+    [entryId, result.summary || null, result.question || null, JSON.stringify(result.related || []), entry.comment_count]
+  );
 }
 
 // Session store (MySQL, survives restarts)
@@ -1145,6 +1183,61 @@ async function handleAPI(req, res, urlPath) {
       const dateStr = urlPath.split("/").pop();
       await pool.query("DELETE FROM daily_prompts WHERE prompt_date = ?", [dateStr]);
       return jsonResponse(res, { message: "已删除，首页将显示兜底话题" });
+    }
+
+    // ===== 墙边话 (三期) =====
+
+    // Public: get cached AI note for an entry; trigger async generation if missing
+    const aiNoteMatch = urlPath.match(/^\/api\/entries\/(\d+)\/ai-note$/);
+    if (aiNoteMatch && method === "GET") {
+      const entryId = parseInt(aiNoteMatch[1]);
+      // Only published entries get notes
+      const [entryRows] = await pool.query("SELECT id, keyword, story, category, comment_count FROM entries WHERE id = ? AND status = 'published'", [entryId]);
+      if (!entryRows.length) return jsonResponse(res, { note: null });
+      const entry = entryRows[0];
+
+      const [noteRows] = await pool.query("SELECT * FROM entry_ai_notes WHERE entry_id = ?", [entryId]);
+      if (noteRows.length) {
+        const note = noteRows[0];
+        // Check if comments grew by >= 5 since snapshot → regenerate async
+        if (entry.comment_count - note.comment_count_snapshot >= 5) {
+          generateEntryNoteAsync(entryId).catch(() => {});
+        }
+        let related = [];
+        try { related = JSON.parse(note.related_json || "[]"); } catch {}
+        // Enrich related entries with keyword from DB
+        if (related.length > 0) {
+          const ids = related.map(r => r.id).filter(id => id > 0);
+          if (ids.length) {
+            const [relRows] = await pool.query("SELECT id, keyword FROM entries WHERE id IN (?)", [ids]);
+            const kwMap = {};
+            relRows.forEach(r => { kwMap[r.id] = r.keyword; });
+            related = related.map(r => ({ ...r, keyword: kwMap[r.id] || "" })).filter(r => r.keyword);
+          }
+        }
+        return jsonResponse(res, { note: { summary: note.summary, question: note.question, related } });
+      }
+
+      // No cache: trigger async generation, return empty now
+      generateEntryNoteAsync(entryId).catch(() => {});
+      return jsonResponse(res, { note: null });
+    }
+
+    // Admin: force regenerate AI note
+    const regenMatch = urlPath.match(/^\/api\/admin\/entries\/(\d+)\/ai-note\/regenerate$/);
+    if (regenMatch && method === "POST") {
+      const user = await getAuthUser(req);
+      if (!user || user.role !== "admin") return jsonResponse(res, { error: "需要管理员权限" }, 403);
+      const entryId = parseInt(regenMatch[1]);
+      const [entryRows] = await pool.query("SELECT id, keyword, story, category, comment_count FROM entries WHERE id = ? AND status = 'published'", [entryId]);
+      if (!entryRows.length) return jsonResponse(res, { error: "词条不存在或未发布" }, 404);
+      try {
+        await generateEntryNoteAsync(entryId, true);
+        return jsonResponse(res, { message: "墙边话已重新整理" });
+      } catch (e) {
+        console.error("AI note regenerate error:", e.message);
+        return jsonResponse(res, { error: "小忆没整理出来，稍后再试" }, 503);
+      }
     }
 
     // Stats endpoint

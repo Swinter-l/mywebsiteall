@@ -409,6 +409,44 @@ a { color: var(--brick); }
 }
 .daily-current-info strong { color: var(--brick); }
 
+/* ===== AI Note Strip (三期：墙边话) ===== */
+.ai-note-strip {
+  margin: 18px auto;
+  max-width: 640px;
+  background: linear-gradient(135deg, #f0f7ff 0%, #e8f0fe 100%);
+  border: 2px dashed #7ba3cc;
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  position: relative;
+}
+.ai-note-inner { display: flex; flex-direction: column; gap: 8px; }
+.ai-note-label {
+  font-size: .72rem; letter-spacing: .1em; color: #5a8ab5;
+  font-weight: 600;
+}
+.ai-note-summary {
+  font-size: .88rem; color: var(--ink); line-height: 1.6; margin: 0;
+  font-style: italic;
+}
+.ai-note-question-btn {
+  background: none; border: none; padding: 0; text-align: left;
+  font-size: .9rem; color: var(--brick); cursor: pointer;
+  line-height: 1.5; font-weight: 600;
+  text-decoration: underline; text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.ai-note-question-btn:hover { color: #c0452e; }
+.ai-note-related { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ai-note-related-item {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--paper); border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm); padding: 4px 10px;
+  font-size: .8rem; cursor: pointer; transition: border-color .15s;
+}
+.ai-note-related-item:hover { border-color: var(--brick); }
+.ai-note-related-word { font-weight: 600; color: var(--ink); }
+.ai-note-related-reason { color: var(--ink-faint); font-size: .75rem; }
+
 .cloud-board {
   position: relative;
   border: 10px solid var(--wood);

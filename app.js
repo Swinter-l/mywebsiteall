@@ -946,6 +946,7 @@
       $("#likeBtn").onclick = () => toggleLike(id);
       $("#shareBtn").onclick = () => shareEntry(id);
       renderCommentsList(commentsRes.comments || []);
+      loadAiNote(id, entry.keyword);
     } catch (err) {
       detailPanel.innerHTML = `<div class="detail-not-found">
         <p class="detail-nf-icon">📭</p>
@@ -955,6 +956,63 @@
       </div>`;
       document.title = "页面未找到 · 词云灵感";
       renderCommentsList([]);
+    }
+  }
+
+  /* ---------- AI Note (三期：墙边话) ---------- */
+  async function loadAiNote(entryId, keyword) {
+    const strip = $("#aiNoteStrip");
+    const summaryEl = $("#aiNoteSummary");
+    const questionBtn = $("#aiNoteQuestionBtn");
+    const relatedDiv = $("#aiNoteRelated");
+    // Reset
+    strip.hidden = true;
+    summaryEl.hidden = true;
+    questionBtn.hidden = true;
+    relatedDiv.hidden = true;
+    relatedDiv.innerHTML = "";
+
+    try {
+      const data = await api(`/entries/${entryId}/ai-note`);
+      if (!data.note) return; // no cache yet, will appear next visit
+      const note = data.note;
+      let hasContent = false;
+
+      if (note.summary) {
+        summaryEl.textContent = note.summary;
+        summaryEl.hidden = false;
+        hasContent = true;
+      }
+      if (note.question) {
+        questionBtn.textContent = "💬 " + note.question;
+        questionBtn.hidden = false;
+        hasContent = true;
+        questionBtn.onclick = () => {
+          // Pre-fill comment input with quote-style opening and focus
+          const input = $("#commentInput");
+          const prefix = `关于「${keyword}」，`;
+          if (!input.value.startsWith(prefix)) {
+            input.value = prefix;
+          }
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+          // Scroll to comment section
+          $("#commentSection").scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+      }
+      if (note.related && note.related.length > 0) {
+        relatedDiv.innerHTML = '<span style="font-size:.75rem;color:var(--ink-faint)">墙上还有：</span>' +
+          note.related.map(r => `<button class="ai-note-related-item" type="button" data-eid="${r.id}"><span class="ai-note-related-word">${esc(r.keyword || "")}</span><span class="ai-note-related-reason">${esc(r.reason || "")}</span></button>`).join("");
+        relatedDiv.hidden = false;
+        hasContent = true;
+        $$(".ai-note-related-item", relatedDiv).forEach(btn => {
+          btn.onclick = () => openDetail(parseInt(btn.dataset.eid, 10));
+        });
+      }
+      if (hasContent) strip.hidden = false;
+    } catch (e) {
+      // AI unavailable or error → hide strip silently
+      strip.hidden = true;
     }
   }
 
@@ -1732,6 +1790,7 @@
               <div class="review-actions">
                 <button class="btn btn-sm btn-approve" type="button" data-action="approve">通过</button>
                 <button class="btn btn-sm btn-reject" type="button" data-action="reject">拒绝</button>
+                <button class="btn btn-sm btn-soft" type="button" data-action="regen-note" title="重新整理墙边话">📝 重新整理</button>
               </div>
             </div>`).join("")
           : '<p class="admin-empty">没有待审核的内容。</p>';
@@ -1752,6 +1811,15 @@
               toast("已拒绝");
               renderAdmin();
             } catch (err) { toast(err.message); }
+          };
+          $("[data-action=regen-note]", card).onclick = async () => {
+            const btn = $("[data-action=regen-note]", card);
+            btn.disabled = true; btn.textContent = "整理中…";
+            try {
+              await api(`/admin/entries/${id}/ai-note/regenerate`, { method: "POST" });
+              toast("墙边话已重新整理");
+            } catch (err) { toast(err.message); }
+            finally { btn.disabled = false; btn.textContent = "📝 重新整理"; }
           };
         });
       } catch (err) {
