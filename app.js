@@ -47,7 +47,9 @@
   }
 
   const CAT_COLORS = { "活动": "#9c3a2b", "学习": "#314f6e", "社团": "#2c5a46", "生活": "#8a6416", "心情": "#8b4b5e", "其他": "#6f7a72" };
-  const CLOUD_PALETTE = ["#2a2520", "#a53a2a", "#2c4d41", "#2f4a66", "#8d6a25", "#8b4b5e"];
+  // Cloud words use the same fixed category palette as chips/tags (P2-8).
+  // Light variants for small words to keep contrast on cork; dark for big words.
+  const CAT_CLOUD_LIGHT = { "活动": "#f3d9c8", "学习": "#d4e0ec", "社团": "#d3e4da", "生活": "#ecdcb8", "心情": "#e8d3da", "其他": "#dde2dd" };
 
   /* ---------- API ---------- */
   const API_BASE = "/api";
@@ -441,7 +443,7 @@
     loginBtn.style.visibility = logged ? "hidden" : "visible";
     loginBtn.hidden = false; // always in DOM for layout stability
     avatarBtn.hidden = !logged;
-    logoutBtn.hidden = !logged;
+    $("#userMenuWrap").hidden = !logged;
     adminBtn.hidden = !logged || currentUser.role !== "admin";
     notifBtn.hidden = !logged;
     if (logged) {
@@ -460,14 +462,33 @@
     } else {
       closeNotifPanel();
       notifBadge.hidden = true;
+      closeUserMenu();
     }
     // Update AI button visibility on login/logout
     if (typeof checkAiStatus === "function") checkAiStatus();
   }
 
+  /* User dropdown menu (admin / logout) */
+  const userMenuToggle = $("#userMenuToggle");
+  const userMenu = $("#userMenu");
+  function closeUserMenu() {
+    userMenu.hidden = true;
+    userMenuToggle.setAttribute("aria-expanded", "false");
+  }
+  userMenuToggle.onclick = (e) => {
+    e.stopPropagation();
+    const open = userMenu.hidden;
+    userMenu.hidden = !open;
+    userMenuToggle.setAttribute("aria-expanded", String(open));
+  };
+  document.addEventListener("click", (e) => {
+    if (!userMenu.hidden && !e.target.closest("#userMenuWrap")) closeUserMenu();
+  });
+
   loginBtn.onclick = () => openAuth();
   avatarBtn.onclick = () => { if (!currentUser) { openAuth(); return; } switchView("profile"); };
   logoutBtn.onclick = async () => {
+    closeUserMenu();
     try { await api("/auth/logout", { method: "POST" }); } catch (e) { /* ignore */ }
     currentUser = null;
     authToken = null;
@@ -496,6 +517,8 @@
     const panel = $("#" + view + "View");
     if (panel) panel.classList.add("active");
     $$(".view-tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
+    document.body.classList.toggle("detail-view-active", view === "detail");
+    if (typeof updateDetailMobileChrome === "function") updateDetailMobileChrome();
     window.scrollTo(0, 0);
     // Reset page title when leaving detail/profile
     if (view !== "detail") document.title = "词云灵感 · 校园记忆墙";
@@ -504,6 +527,7 @@
     if (view === "feed") renderFeed();
     if (view === "profile") renderProfile();
     if (view === "admin") renderAdmin();
+    if (window.Xiaoyi && window.Xiaoyi.settleTo) window.Xiaoyi.settleTo(view);
   }
 
   function refreshCurrentView() {
@@ -536,17 +560,27 @@
     const pageWords = cloudAllWords.slice(start, start + CLOUD_PAGE_SIZE);
     const maxScore = Math.max(...cloudAllWords.map((w) => w.score), 1);
 
-    field.innerHTML = pageWords.map((w) => {
+    // Scatter layout: deterministic pseudo-random positions filling the board,
+    // font size driven by heat ratio with strong contrast between hot/cold words.
+    const shuffled = pageWords.slice();
+    // Interleave hot and cold so big words spread across the board, not clumped in rows
+    shuffled.sort((a, b) => (hashStr(a.keyword) % 97) - (hashStr(b.keyword) % 97));
+
+    field.innerHTML = shuffled.map((w) => {
       const ratio = w.score / maxScore;
-      // Responsive: use clamp() for mobile-friendly sizing
-      const minS = 0.75, maxS = 2.6;
-      const base = minS + ratio * (maxS - minS);
-      const size = `clamp(${minS}rem, ${(base * 0.6).toFixed(2)}rem + ${(ratio * 2.5).toFixed(1)}vw, ${maxS}rem)`;
+      // Strong size spread: cold ~0.8rem, hot ~3rem (power curve exaggerates heat)
+      const eased = Math.pow(ratio, 0.65);
+      const minS = 0.8, maxS = 3.0;
+      const base = minS + eased * (maxS - minS);
+      const size = `clamp(${minS}rem, ${(base * 0.55).toFixed(2)}rem + ${(eased * 2.2).toFixed(1)}vw, ${base.toFixed(2)}rem)`; // no trailing rem: clamp already carries units
       const h = hashStr(w.keyword);
-      const rot = (((h % 90) - 45) / 12).toFixed(2);
-      const weight = ratio > 0.62 ? 700 : ratio > 0.3 ? 600 : 500;
-      const color = CLOUD_PALETTE[h % CLOUD_PALETTE.length];
-      return `<button class="cloud-word" type="button" data-kw="${esc(w.keyword)}" title="看看「${esc(w.keyword)}」" style="--rot:${rot}deg;font-size:${size}rem;color:${color};font-weight:${weight}">${esc(w.keyword)}</button>`;
+      const rot = (((h % 140) - 70) / 10).toFixed(2); // -7..7deg scatter tilt
+      const weight = ratio > 0.55 ? 700 : ratio > 0.25 ? 600 : 500;
+      const cat = w.category || "其他";
+      // 统一用深色分类墨色，小词略降不透明度保证棕板对比度，不用浅色粉彩
+      const color = CAT_COLORS[cat] || CAT_COLORS["其他"];
+      const opacity = 1;
+      return `<button class="cloud-word" type="button" data-kw="${esc(w.keyword)}" title="看看「${esc(w.keyword)}」" style="--rot:${rot}deg;font-size:${size};color:${color};opacity:${opacity};font-weight:${weight}">${esc(w.keyword)}</button>`;
     }).join("");
 
     $$(".cloud-word", field).forEach((btn) => {
@@ -575,6 +609,9 @@
       };
     });
 
+    requestAnimationFrame(() => layoutCloudWords());
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layoutCloudWords());
+
     if (totalPages > 1) {
       pager.hidden = false;
       $("#cloudPagerInfo").textContent = `第 ${cloudPage + 1} / ${totalPages} 面墙`;
@@ -582,6 +619,52 @@
       $("#cloudNextBtn").disabled = cloudPage >= totalPages - 1;
     } else {
       pager.hidden = true;
+    }
+  }
+
+  // 词云散布：绝对定位 + 贪心避让，按热度拉开字号、填满整块板面
+  function layoutCloudWords() {
+    const field = $("#cloudField");
+    if (!field) return;
+    const btns = [...field.querySelectorAll(".cloud-word")];
+    if (!btns.length) return;
+    const W = field.clientWidth;
+    const H = field.clientHeight;
+    if (W < 40 || H < 40) return;
+    const pad = 8;
+    // 大字先落位，锚定整体分布
+    const sized = btns
+      .map((b) => ({ b, fs: parseFloat(getComputedStyle(b).fontSize) || 16 }))
+      .sort((a, z) => z.fs - a.fs);
+    const placed = [];
+    const rnd = (seed) => { const s = (seed * 2654435761 + 1013904223) >>> 0; return (s & 0x7fffffff) / 0x7fffffff; };
+    for (const item of sized) {
+      const b = item.b;
+      const rect = b.getBoundingClientRect();
+      const w = rect.width + pad;
+      const h = rect.height + pad;
+      const hw = w / 2, hh = h / 2;
+      const base = hashStr(b.dataset.kw || "");
+      let bx = W / 2, by = H / 2, best = Infinity;
+      for (let a = 0; a < 180; a++) {
+        const s = (base + a * 0x9e3779b9) >>> 0;
+        const rx = rnd(s);
+        const ry = rnd((s ^ 0x5f356495) >>> 0);
+        const x = pad + hw + rx * (W - 2 * pad - w);
+        const y = pad + hh + ry * (H - 2 * pad - h);
+        let ov = 0;
+        for (const p of placed) {
+          const dx = Math.abs(x - p.x), dy = Math.abs(y - p.y);
+          if (dx < hw + p.hw && dy < hh + p.hh) {
+            ov += (hw + p.hw - dx) * (hh + p.hh - dy);
+          }
+        }
+        if (ov < best) { best = ov; bx = x; by = y; }
+        if (ov === 0) break;
+      }
+      b.style.left = Math.round(bx) + "px";
+      b.style.top = Math.round(by) + "px";
+      placed.push({ x: bx, y: by, hw, hh });
     }
   }
 
@@ -612,6 +695,7 @@
 
   $("#cloudPrevBtn").onclick = () => { if (cloudPage > 0) { cloudPage--; renderCloudPage(); } };
   $("#cloudNextBtn").onclick = () => { if (cloudPage < getCloudTotalPages() - 1) { cloudPage++; renderCloudPage(); } };
+  window.addEventListener("resize", () => { if (currentView === "cloud") layoutCloudWords(); });
 
   /* ---------- Daily Prompt (二期：每日一词) ---------- */
   let currentDailyPrompt = null;
@@ -621,13 +705,13 @@
     try {
       const data = await api("/daily-prompt");
       currentDailyPrompt = data;
-      $("#dailyPromptWord").textContent = data.word;
-      $("#dailyPromptQuestion").textContent = data.question;
+      $("#dailyChalkText").textContent = `今日一词「${data.word}」——${data.question} 贴这个词 →`;
       const countEl = $("#dailyPromptCount");
       if (data.response_count > 0) {
-        countEl.textContent = `今天已有 ${data.response_count} 人贴了这个词`;
+        countEl.textContent = `· 已有 ${data.response_count} 人贴`;
+        countEl.hidden = false;
       } else {
-        countEl.textContent = "还没人贴，你来第一个";
+        countEl.hidden = true;
       }
       strip.hidden = false;
     } catch (e) {
@@ -635,7 +719,7 @@
     }
   }
 
-  $("#dailyPromptPostBtn").onclick = () => {
+  $("#dailyPromptStrip").onclick = () => {
     if (!currentDailyPrompt) return;
     // Pre-fill keyword and switch to publish view
     $("#pubWord").value = currentDailyPrompt.word;
@@ -800,17 +884,19 @@
           ? `<img class="feed-avatar-sm" src="${esc(e.avatar_url)}" alt="">`
           : `<span class="feed-avatar-sm feed-avatar-letter">${avatarInitial}</span>`;
         const seedBadge = e.is_seed ? '<span class="seed-badge" title="示例内容">示例</span>' : "";
+        const tapeRot = (((hashStr(String(e.id)) % 70) - 35) / 10).toFixed(1); // -3.5..3.5deg
+        const tapeLeft = 38 + (hashStr(String(e.id) + "t") % 24); // 38..62%
         const imgHtml = e.image_url
           ? `<img class="feed-card-img" src="${esc(e.image_url)}" alt="${esc(e.keyword)}" loading="lazy">`
-          : `<div class="feed-card-placeholder cat-${esc(e.category)}" style="background:${CAT_COLORS[e.category] || "#6f7a72"}">${esc((e.keyword || "?").charAt(0))}</div>`;
-        return `<div class="feed-card" data-id="${e.id}" role="button" tabindex="0" aria-label="查看词条：${esc(e.keyword)}">
+          : `<div class="feed-card-paper cat-${esc(e.category)}"><span class="feed-paper-word">${esc(e.keyword)}</span></div>`;
+        return `<div class="feed-card" data-id="${e.id}" role="button" tabindex="0" aria-label="查看词条：${esc(e.keyword)}" style="--tape-rot:${tapeRot}deg;--tape-left:${tapeLeft}%">
           ${imgHtml}
           <div class="feed-card-body">
             <div class="feed-card-top-row">
               <span class="feed-card-cat cat-${esc(e.category)}">${esc(e.category)}</span>
               ${seedBadge}
             </div>
-            <div class="feed-card-word">${esc(e.keyword)}</div>
+            ${e.image_url ? `<div class="feed-card-word">${esc(e.keyword)}</div>` : ""}
             <div class="feed-card-story">${esc(e.story || "")}</div>
             <div class="feed-card-meta">
               <button class="feed-author-link" type="button" data-user-id="${e.user_id || ''}">${avatarSmall}<span>${esc(nick)}</span></button>
@@ -862,24 +948,248 @@
   /* ---------- Detail view ---------- */
   let currentEntryId = null;
   let currentEntryData = null;
+  let openDetailSeq = 0;
+
+  let detailActionState = { liked: false, fav: false };
+  let detailCommentFocused = false;
+
+  function actionButtonsHtml(entry, liked, fav) {
+    return `
+      <button class="action-btn act-like${liked ? " liked" : ""}" type="button">
+        ${icon("heart", "ico-heart")}
+        <span>${entry.likes || 0} 赞</span>
+      </button>
+      <button class="action-btn act-fav${fav ? " liked" : ""}" type="button">
+        ${icon("bookmark")}
+        <span>${fav ? "已收藏" : "收藏"}</span>
+      </button>
+      <button class="action-btn act-share" type="button">
+        ${icon("share")}
+        <span>分享</span>
+      </button>`;
+  }
+  function updateDetailActionStates(entry, liked, fav) {
+    detailActionState = { liked: !!liked, fav: !!fav };
+    const html = actionButtonsHtml(entry, liked, fav);
+    const desktop = $("#detailActions");
+    const inline = $("#detailActionsInline");
+    if (desktop) desktop.innerHTML = html;
+    if (inline) inline.innerHTML = html;
+    const mLike = $("#mobileLikeBtn");
+    const mFav = $("#mobileFavBtn");
+    if (mLike) {
+      mLike.classList.toggle("liked", liked);
+      mLike.querySelector("span").textContent = `${entry.likes || 0} 赞`;
+    }
+    if (mFav) {
+      mFav.classList.toggle("liked", fav);
+      mFav.querySelector("span").textContent = fav ? "已收藏" : "收藏";
+    }
+  }
+
+  async function renderAuthorCard(entry) {
+    const el = $("#detailAuthorCard");
+    let profile = null;
+    if (entry.user_id) {
+      try { profile = (await api(`/users/${entry.user_id}`)).user; } catch (e) { /* ignore */ }
+    }
+    const count = profile ? profile.entry_count : "…";
+    const storyLen = (entry.story || "").length;
+    const readMin = Math.max(1, Math.round(storyLen / 400));
+    el.innerHTML = `
+      <div class="author-card-avatar">${entry.avatar_url
+        ? `<img src="${esc(entry.avatar_url)}" alt="">`
+        : esc((entry.nickname || "匿").slice(0, 1))}</div>
+      <div class="author-card-body">
+        <span class="author-card-name" role="button" tabindex="0" data-user-id="${entry.user_id || ''}">${esc(entry.nickname || "匿名")}</span>
+        <span class="author-card-meta">${esc(String(count))} 条词条 · 贴于 ${formatDateTime(entry.created_at)} · 约 ${readMin} 分钟</span>
+      </div>`;
+    const nameBtn = $(".author-card-name", el);
+    if (nameBtn && entry.user_id) {
+      nameBtn.onclick = () => openUserProfile(entry.user_id);
+      nameBtn.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openUserProfile(entry.user_id); } };
+    }
+  }
+
+  function setNavWords(prev, next) {
+    const prevBtn = $("#detailPrevWordBtn");
+    const nextBtn = $("#detailNextWordBtn");
+    prevBtn.hidden = false;
+    nextBtn.hidden = false;
+    if (prev) {
+      prevBtn.disabled = false;
+      $("#detailPrevWordName").textContent = prev.keyword;
+      prevBtn.onclick = () => openDetail(prev.id);
+    } else {
+      prevBtn.disabled = true;
+      $("#detailPrevWordName").textContent = "已经是第一个词";
+      prevBtn.onclick = null;
+    }
+    if (next) {
+      nextBtn.disabled = false;
+      $("#detailNextWordName").textContent = next.keyword;
+      nextBtn.onclick = () => openDetail(next.id);
+    } else {
+      nextBtn.disabled = true;
+      $("#detailNextWordName").textContent = "已经是最后一个词";
+      nextBtn.onclick = null;
+    }
+  }
+
+  async function setupNavWords(id) {
+    try {
+      const data = await api(`/entries?limit=100&sort=latest`);
+      const list = data.entries || [];
+      const idx = list.findIndex((e) => e.id === id);
+      setNavWords(idx > 0 ? list[idx - 1] : null, idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null);
+    } catch (e) {
+      setNavWords(null, null);
+    }
+  }
+
+  function renderLatestCommentsBlock(comments) {
+    const block = $("#detailLatestComments");
+    const top = (comments || []).filter((c) => !c.parent_id).slice(0, 2);
+    block.hidden = false;
+    $("#detailLatestList").innerHTML = top.length
+      ? top.map((c) => `
+        <div class="latest-comment-item">
+          <span class="latest-comment-nick">${esc(c.nickname || "匿名")}</span>
+          <span class="latest-comment-text">${esc(c.content)}</span>
+        </div>`).join("")
+      : '<p class="latest-comment-empty">还没人留言，你来贴第一句。</p>';
+  }
+
+  function updateDetailProgress() {
+    const story = $("#entryStory");
+    if (!story) return;
+    const rect = story.getBoundingClientRect();
+    const vh = window.innerHeight || 1;
+    const total = rect.height || 1;
+    const passed = Math.min(Math.max(-rect.top + vh * 0.4, 0), total);
+    const pct = Math.round((passed / total) * 100);
+    $("#detailProgressBar").style.width = pct + "%";
+    const barMobile = $("#detailProgressBarMobile");
+    if (barMobile) barMobile.style.width = pct + "%";
+  }
+
+  function initDetailExtras() {
+    if (initDetailExtras._done) return;
+    initDetailExtras._done = true;
+    $("#detailMobileBackBtn").onclick = () => $("#detailBackBtn").click();
+    $("#detailMobileShareBtn").onclick = () => shareEntry(currentEntryId);
+    $("#mobileShareBtn").onclick = () => shareEntry(currentEntryId);
+    $("#mobileLikeBtn").onclick = () => toggleLike(currentEntryId);
+    $("#mobileFavBtn").onclick = () => toggleFavorite(currentEntryId);
+    // 桌面/平板操作按钮（事件委托，两处容器共用）
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest(".act-like, .act-fav, .act-share");
+      if (!btn) return;
+      if (btn.classList.contains("act-like")) toggleLike(currentEntryId);
+      else if (btn.classList.contains("act-fav")) toggleFavorite(currentEntryId);
+      else shareEntry(currentEntryId);
+    });
+    $("#mobileCommentBtn").onclick = () => {
+      const input = $("#commentInput");
+      if (input) {
+        $("#commentSection").scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => input.focus(), 350);
+      }
+    };
+    $("#detailJumpCommentBtn").onclick = () => $("#mobileCommentBtn").click();
+    const lightbox = $("#detailLightbox");
+    lightbox.onclick = () => { lightbox.hidden = true; };
+    const input = $("#commentInput");
+    input.addEventListener("focusin", () => { detailCommentFocused = true; $("#detailBottomBar").hidden = true; hideXiaoyi(); });
+    input.addEventListener("focusout", () => { detailCommentFocused = false; updateDetailMobileChrome(); });
+    document.addEventListener("focusin", (e) => {
+      if (e.target && (e.target.closest(".avatar-modal") || e.target.closest(".auth-modal-wrap") || e.target.closest(".admin-modal-wrap"))) {
+        $("#detailBottomBar").hidden = true;
+        hideXiaoyi();
+      }
+    });
+    // 墙边话展开/收起
+    const expandBtn = $("#aiNoteExpandBtn");
+    if (expandBtn) expandBtn.onclick = () => {
+      const strip = $("#aiNoteStrip");
+      const expanded = strip.classList.toggle("ai-note-expanded");
+      expandBtn.textContent = expanded ? "收起" : "展开";
+    };
+    // 手机吸顶栏/底栏显隐
+    window.addEventListener("resize", updateDetailMobileChrome);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { $("#detailLightbox").hidden = true; }
+    });
+    window.addEventListener("scroll", updateDetailProgress, { passive: true });
+    window.addEventListener("resize", updateDetailProgress);
+    updateDetailMobileChrome();
+  }
+  // 小忆（守墙猫）：本轮仅保留空落点，不渲染可见 UI / emoji / 代码画猫
+  function hideXiaoyi() { /* no-op: 落点不可见，batch A 接入后再实现 */ }
+  function showXiaoyi() { /* no-op */ }
+  // 桌面/手机两套布局：把墙边话/相关词/上下词在右栏与中栏正文流之间迁移
+  let detailLayoutMode = null;
+  function applyDetailLayout() {
+    const mobile = window.innerWidth < 1024;
+    if (detailLayoutMode === mobile) return;
+    detailLayoutMode = mobile;
+    const sideRight = $("#detailSideRight");
+    const main = $("#detailMain");
+    if (!sideRight || !main) return;
+    const aiNote = $("#aiNoteStrip");
+    const related = $("#detailRelated");
+    const navWords = $("#detailNavWords");
+    const latest = $("#detailLatestComments");
+    const story = $("#entryStory");
+    const comment = $("#commentSection");
+    if (mobile) {
+      if (aiNote && aiNote.parentElement !== main) main.insertBefore(aiNote, story);
+      if (related && related.parentElement !== main) main.insertBefore(related, comment);
+      if (navWords && navWords.parentElement !== main) main.appendChild(navWords);
+    } else {
+      if (aiNote && aiNote.parentElement !== sideRight) sideRight.prepend(aiNote);
+      if (related && related.parentElement !== sideRight) sideRight.insertBefore(related, latest);
+      if (navWords && navWords.parentElement !== sideRight) sideRight.appendChild(navWords);
+    }
+  }
+  function updateDetailMobileChrome() {
+    const mobile = window.innerWidth < 1024;
+    applyDetailLayout();
+    const topbar = $("#detailMobileTopbar");
+    const bottomBar = $("#detailBottomBar");
+    if (topbar) topbar.hidden = !mobile || currentView !== "detail";
+    if (bottomBar) bottomBar.hidden = !(mobile && currentView === "detail" && !detailCommentFocused);
+  }
 
   async function openDetail(id, skipHash = false) {
     if (currentView !== "detail") detailReturnView = currentView === "profile" ? "profile" : "feed";
     updateDetailBackLabel();
     currentEntryId = id;
+    const detailSeq = ++openDetailSeq; // race guard
     if (!skipHash) history.replaceState(null, "", "#entry/" + id);
-    const detailPanel = $("#entryDetail");
-    detailPanel.innerHTML = '<p class="cloud-loading">正在打开这张便签…</p>';
+    // 立即清空旧内容，防止串话
+    $("#entryHead").innerHTML = '<p class="cloud-loading">正在打开这张便签…</p>';
+    $("#entryStory").innerHTML = "";
+    $("#aiNoteStrip").hidden = true;
+    $("#detailRelated").hidden = true;
+    $("#detailLatestComments").hidden = true;
+    $("#commentList").innerHTML = "";
+    $("#commentInput").value = "";
+    detailCommentFocused = false;
+    setNavWords(null, null);
     switchView("detail");
+    initDetailExtras();
+    updateDetailProgress();
 
     try {
       const [entryRes, commentsRes] = await Promise.all([
         api(`/entries/${id}`),
         api(`/entries/${id}/comments`)
       ]);
+      if (detailSeq !== openDetailSeq) return; // stale response, discard
       const entry = entryRes.entry;
       if (!entry) {
-        detailPanel.innerHTML = `<div class="detail-not-found">
+        $("#entryHead").innerHTML = `<div class="detail-not-found">
           <p class="detail-nf-icon">📭</p>
           <h2>这张便签不在了</h2>
           <p>可能已被删除或从未存在过。</p>
@@ -890,20 +1200,31 @@
       }
       currentEntryData = entry;
       document.title = `${entry.keyword} · 词云灵感`;
+      const mobileTitle = $("#detailMobileTitle");
+      if (mobileTitle) mobileTitle.textContent = entry.keyword;
 
       let isLiked = false;
+      let isFav = false;
       if (currentUser) {
         try {
-          const likeData = await api(`/entries/${id}/liked`);
+          const [likeData, favData] = await Promise.all([
+            api(`/entries/${id}/liked`),
+            api(`/entries/${id}/favorited`)
+          ]);
+          if (detailSeq !== openDetailSeq) return; // stale after await
           isLiked = likeData.liked;
+          isFav = favData.favorited;
         } catch (e) { /* ignore */ }
       }
 
       const imgHtml = entry.image_url
-        ? `<img class="detail-image" src="${esc(entry.image_url)}" alt="${esc(entry.keyword)}">`
-        : `<div class="detail-placeholder cat-${esc(entry.category)}" style="background:${CAT_COLORS[entry.category] || "#6f7a72"}">${esc(entry.keyword)}</div>`;
+        ? `<img class="detail-image" src="${esc(entry.image_url)}" alt="${esc(entry.keyword)}配图" loading="lazy">`
+        : ""; // no-image: skip cover entirely, title appears once below
 
-      detailPanel.innerHTML = `
+      const storyText = entry.story || "";
+      const readMin = Math.max(1, Math.round(storyText.length / 400));
+
+      $("#entryHead").innerHTML = `
         ${imgHtml}
         <span class="feed-card-cat detail-cat cat-${esc(entry.category)}">${esc(entry.category)}</span>
         <h1 class="detail-word">${esc(entry.keyword)}</h1>
@@ -911,44 +1232,34 @@
           <button class="detail-author-link" type="button" data-user-id="${entry.user_id || ''}">${esc(entry.nickname || "匿名")}</button>
           <span>${icon("clock")} ${formatDateTime(entry.created_at)}</span>
         </div>
-        <div class="detail-story">${esc(entry.story || "")}</div>
-        <div class="detail-actions">
-          <button class="action-btn${isLiked ? " liked" : ""}" id="likeBtn" type="button">
-            ${icon("heart", "ico-heart")}
-            <span>${entry.likes || 0} 赞</span>
-          </button>
-          <button class="action-btn" type="button" id="shareBtn">
-            ${icon("share")}
-            <span>分享</span>
-          </button>
-        </div>`;
+        <div class="detail-actions detail-actions-inline" id="detailActionsInline"></div>`;
+      $("#entryStory").innerHTML = `<div class="detail-story">${esc(storyText) || '<p class="detail-story-empty">这个词还没有故事。</p>'}</div>`;
+      requestAnimationFrame(() => updateDetailProgress());
+      // 图片点击看大图
+      const imgEl = $(".detail-image");
+      if (imgEl) imgEl.onclick = () => {
+        $("#detailLightboxImg").src = imgEl.src;
+        $("#detailLightbox").hidden = false;
+      };
 
-      // Author link → user profile
+      renderAuthorCard(entry);
+      $("#detailArchive").innerHTML = `
+        <div class="archive-row"><span>分类</span><b>${esc(entry.category)}</b></div>
+        <div class="archive-row"><span>贴于</span><b>${formatDateTime(entry.created_at)}</b></div>
+        <div class="archive-row"><span>字数</span><b>${storyText.length} 字</b></div>
+        <div class="archive-row"><span>预计阅读</span><b>约 ${readMin} 分钟</b></div>`;
+
+      updateDetailActionStates(entry, isLiked, isFav);
+
       const authorLink = $(".detail-author-link");
-      if (authorLink && entry.user_id) {
-        authorLink.onclick = () => openUserProfile(entry.user_id);
-      }
+      if (authorLink && entry.user_id) authorLink.onclick = () => openUserProfile(entry.user_id);
 
-      // Favorite button
-      let isFav = false;
-      if (currentUser) {
-        try { const fd = await api(`/entries/${id}/favorited`); isFav = fd.favorited; } catch {}
-      }
-      const favBtnHtml = `<button class="action-btn${isFav ? " liked" : ""}" id="favBtn" type="button">${icon("bookmark")}<span>${isFav ? "已收藏" : "收藏"}</span></button>`;
-      const actionsEl = $(".detail-actions");
-      if (actionsEl) {
-        const shareBtn = $("#shareBtn");
-        shareBtn.insertAdjacentHTML("afterend", favBtnHtml);
-      }
-      const favBtn = $("#favBtn");
-      if (favBtn) favBtn.onclick = () => toggleFavorite(id);
-
-      $("#likeBtn").onclick = () => toggleLike(id);
-      $("#shareBtn").onclick = () => shareEntry(id);
       renderCommentsList(commentsRes.comments || []);
       loadAiNote(id, entry.keyword);
+      setupNavWords(id);
     } catch (err) {
-      detailPanel.innerHTML = `<div class="detail-not-found">
+      if (detailSeq !== openDetailSeq) return;
+      $("#entryHead").innerHTML = `<div class="detail-not-found">
         <p class="detail-nf-icon">📭</p>
         <h2>这张便签不在了</h2>
         <p>${esc(err.message || "可能已被删除或从未存在过。")}</p>
@@ -960,60 +1271,125 @@
   }
 
   /* ---------- AI Note (三期：墙边话) ---------- */
+  let aiNoteSeq = 0;
+  let aiNotePollTimer = null;
   async function loadAiNote(entryId, keyword) {
+    const noteSeq = ++aiNoteSeq;
+    if (aiNotePollTimer) { clearTimeout(aiNotePollTimer); aiNotePollTimer = null; }
     const strip = $("#aiNoteStrip");
     const summaryEl = $("#aiNoteSummary");
     const questionBtn = $("#aiNoteQuestionBtn");
     const relatedDiv = $("#aiNoteRelated");
+    const placeholderEl = $("#aiNotePlaceholder");
     // Reset
     strip.hidden = true;
     summaryEl.hidden = true;
     questionBtn.hidden = true;
     relatedDiv.hidden = true;
     relatedDiv.innerHTML = "";
+    placeholderEl.hidden = true;
 
     try {
       const data = await api(`/entries/${entryId}/ai-note`);
-      if (!data.note) return; // no cache yet, will appear next visit
-      const note = data.note;
-      let hasContent = false;
-
-      if (note.summary) {
-        summaryEl.textContent = note.summary;
-        summaryEl.hidden = false;
-        hasContent = true;
+      if (noteSeq !== aiNoteSeq) return; // stale
+      if (!data.note) {
+        if (data.generating) {
+          // Show placeholder while first generation runs; poll up to ~40s
+          placeholderEl.hidden = false;
+          strip.hidden = false;
+          let attempts = 0;
+          const poll = async () => {
+            if (noteSeq !== aiNoteSeq) return;
+            attempts++;
+            try {
+              const d2 = await api(`/entries/${entryId}/ai-note`);
+              if (noteSeq !== aiNoteSeq) return;
+              if (d2.note) { renderAiNote(d2.note, keyword, noteSeq); return; }
+            } catch {}
+            if (attempts < 8) aiNotePollTimer = setTimeout(poll, 5000);
+            else { strip.hidden = true; placeholderEl.hidden = true; } // failed → hide entirely
+          };
+          aiNotePollTimer = setTimeout(poll, 5000);
+        }
+        return;
       }
-      if (note.question) {
-        questionBtn.textContent = "💬 " + note.question;
-        questionBtn.hidden = false;
-        hasContent = true;
-        questionBtn.onclick = () => {
-          // Pre-fill comment input with quote-style opening and focus
-          const input = $("#commentInput");
-          const prefix = `关于「${keyword}」，`;
-          if (!input.value.startsWith(prefix)) {
-            input.value = prefix;
-          }
-          input.focus();
-          input.setSelectionRange(input.value.length, input.value.length);
-          // Scroll to comment section
-          $("#commentSection").scrollIntoView({ behavior: "smooth", block: "center" });
-        };
-      }
-      if (note.related && note.related.length > 0) {
-        relatedDiv.innerHTML = '<span style="font-size:.75rem;color:var(--ink-faint)">墙上还有：</span>' +
-          note.related.map(r => `<button class="ai-note-related-item" type="button" data-eid="${r.id}"><span class="ai-note-related-word">${esc(r.keyword || "")}</span><span class="ai-note-related-reason">${esc(r.reason || "")}</span></button>`).join("");
-        relatedDiv.hidden = false;
-        hasContent = true;
-        $$(".ai-note-related-item", relatedDiv).forEach(btn => {
-          btn.onclick = () => openDetail(parseInt(btn.dataset.eid, 10));
-        });
-      }
-      if (hasContent) strip.hidden = false;
+      renderAiNote(data.note, keyword, noteSeq);
     } catch (e) {
+      if (noteSeq !== aiNoteSeq) return;
       // AI unavailable or error → hide strip silently
       strip.hidden = true;
+      placeholderEl.hidden = true;
     }
+  }
+
+  function renderAiNote(note, keyword, noteSeq) {
+    if (noteSeq !== aiNoteSeq) return;
+    const strip = $("#aiNoteStrip");
+    const summaryEl = $("#aiNoteSummary");
+    const questionBtn = $("#aiNoteQuestionBtn");
+    const relatedDiv = $("#aiNoteRelated");
+    const placeholderEl = $("#aiNotePlaceholder");
+    placeholderEl.hidden = true;
+    strip.classList.remove("ai-note-expanded");
+    const expandBtnEl = $("#aiNoteExpandBtn");
+    if (expandBtnEl) expandBtnEl.textContent = "展开";
+    let hasContent = false;
+
+    if (note.summary) {
+      summaryEl.textContent = note.summary;
+      summaryEl.hidden = false;
+      hasContent = true;
+    }
+    if (note.question) {
+      questionBtn.textContent = note.question + " →";
+      questionBtn.hidden = false;
+      hasContent = true;
+      questionBtn.onclick = () => {
+        // Pre-fill comment input with quote-style opening and focus
+        const input = $("#commentInput");
+        const prefix = `关于「${keyword}」，`;
+        if (!input.value.startsWith(prefix)) {
+          input.value = prefix;
+        }
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        // Scroll to comment section
+        $("#commentSection").scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+    }
+    // 相关词 → 右栏独立区块（无则兜底同分类/最新）
+    renderDetailRelated(note.related || []);
+    $("#aiNoteExpandBtn").hidden = !note.summary;
+    strip.hidden = !hasContent;
+    if (!hasContent) $("#detailRelated").hidden = true;
+  }
+
+  async function renderDetailRelated(related) {
+    const block = $("#detailRelated");
+    const listEl = $("#detailRelatedList");
+    let items = (related || []).filter((r) => r.keyword);
+    if (!items.length && currentEntryData) {
+      // 兜底：同分类优先，否则最新词条
+      try {
+        const url = `/entries?category=${encodeURIComponent(currentEntryData.category || "all")}&limit=6`;
+        const data = await api(url);
+        items = (data.entries || []).filter((e) => e.id !== currentEntryId).slice(0, 6);
+        if (!items.length) {
+          const data2 = await api(`/entries?limit=6`);
+          items = (data2.entries || []).filter((e) => e.id !== currentEntryId).slice(0, 6);
+        }
+      } catch (e) { items = []; }
+    }
+    if (!items.length) { block.hidden = true; return; }
+    block.hidden = false;
+    listEl.innerHTML = items.map((r) => `
+      <button class="detail-related-item" type="button" data-eid="${r.id}">
+        <span class="detail-related-word">${esc(r.keyword || "")}</span>
+        ${r.reason ? `<span class="detail-related-reason">${esc(r.reason)}</span>` : ""}
+      </button>`).join("");
+    $$(".detail-related-item", listEl).forEach((btn) => {
+      btn.onclick = () => openDetail(parseInt(btn.dataset.eid, 10));
+    });
   }
 
   function shareEntry(id) {
@@ -1039,34 +1415,18 @@
 
   async function toggleLike(entryId) {
     if (!currentUser) { openAuth("like", "登录后就能点赞、收藏和留言。"); return; }
-    const btn = $("#likeBtn");
-    // Optimistic update
-    const wasLiked = btn?.classList.contains("liked");
-    if (btn && currentEntryData) {
-      const newLiked = !wasLiked;
-      currentEntryData.likes = Math.max(0, (currentEntryData.likes || 0) + (newLiked ? 1 : -1));
-      const span = btn.querySelector("span");
-      if (span) span.textContent = currentEntryData.likes + " 赞";
-      btn.classList.toggle("liked", newLiked);
-    }
+    if (!currentEntryData) return;
+    const wasLiked = detailActionState.liked;
+    // Optimistic update (desktop + mobile)
+    currentEntryData.likes = Math.max(0, (currentEntryData.likes || 0) + (wasLiked ? -1 : 1));
+    updateDetailActionStates(currentEntryData, !wasLiked, detailActionState.fav);
     try {
       const data = await api(`/entries/${entryId}/like`, { method: "POST" });
-      // Sync with server response
-      if (btn && currentEntryData) {
-        btn.classList.toggle("liked", !!data.liked);
-        // Recount from server to avoid drift
-        currentEntryData.likes = Math.max(0, (currentEntryData.likes || 0) + (data.liked === wasLiked ? (wasLiked ? 1 : -1) : 0));
-        const span = btn.querySelector("span");
-        if (span) span.textContent = currentEntryData.likes + " 赞";
-      }
+      updateDetailActionStates(currentEntryData, !!data.liked, detailActionState.fav);
     } catch (err) {
       // Revert on error
-      if (btn && currentEntryData) {
-        btn.classList.toggle("liked", wasLiked);
-        currentEntryData.likes = Math.max(0, (currentEntryData.likes || 0) + (wasLiked ? 1 : -1));
-        const span = btn.querySelector("span");
-        if (span) span.textContent = currentEntryData.likes + " 赞";
-      }
+      currentEntryData.likes = Math.max(0, (currentEntryData.likes || 0) + (wasLiked ? 1 : -1));
+      updateDetailActionStates(currentEntryData, wasLiked, detailActionState.fav);
       if (err.status === 401) { openAuth("like", "登录已过期，请重新登录。"); return; }
       toast(err.message);
     }
@@ -1074,16 +1434,12 @@
 
   async function toggleFavorite(entryId) {
     if (!currentUser) { openAuth("favorite", "登录后就能收藏词条。"); return; }
-    const btn = $("#favBtn");
-    const wasFav = btn?.classList.contains("liked");
+    if (!currentEntryData) return;
+    const wasFav = detailActionState.fav;
     try {
       const action = wasFav ? "remove" : "add";
       await api(`/entries/${entryId}/favorite`, { method: "POST", body: JSON.stringify({ action }) });
-      if (btn) {
-        btn.classList.toggle("liked", !wasFav);
-        const span = btn.querySelector("span");
-        if (span) span.textContent = wasFav ? "收藏" : "已收藏";
-      }
+      updateDetailActionStates(currentEntryData, detailActionState.liked, !wasFav);
       toast(wasFav ? "已取消收藏" : "已收藏");
     } catch (err) {
       if (err.status === 401) { openAuth("favorite", "登录已过期，请重新登录。"); return; }
@@ -1099,6 +1455,7 @@
     const loginHintEl = $("#commentLoginHint");
     compose.hidden = !currentUser;
     loginHintEl.hidden = !!currentUser;
+    $("#commentRules").hidden = !currentUser;
 
     const colors = ["#a53a2a", "#2f4a66", "#2c5a46", "#8d6a25", "#8b4b5e"];
     // Separate top-level and replies
@@ -1134,10 +1491,11 @@
       </div>`;
     };
 
-    list.innerHTML = topLevel.map(c => renderComment(c, false)).join("") || '<p class="detail-empty-comment">还没有留言，来说点什么吧。</p>';
+    list.innerHTML = topLevel.map(c => renderComment(c, false)).join("") || '<p class="detail-empty-comment">还没人留言，你来贴第一句。</p>';
 
     // Update reply placeholder
     updateReplyPlaceholder();
+    renderLatestCommentsBlock(comments);
 
     // Bind events
     $$(".comment-author-btn[data-user-id]", list).forEach((btn) => {
@@ -1357,7 +1715,7 @@
     const category = $("#pubCategory").value;
     const agree = $("#pubAgree").checked;
     if (!word || !category) { toast("请填写关键词和分类"); return; }
-    if (story.length > 10000) { toast("故事最多10000字"); return; }
+    if (story.length > 20000) { toast("故事最多20000字"); return; }
     if (!agree) { toast("请先同意内容规则"); return; }
 
     const submitBtn = $("#publishForm button[type=submit]");
@@ -1753,7 +2111,7 @@
     return true;
   }
 
-  $("#adminBtn").onclick = () => { if (checkAdmin()) switchView("admin"); };
+  $("#adminBtn").onclick = () => { closeUserMenu(); if (checkAdmin()) switchView("admin"); };
   $("#adminBackBtn").onclick = () => switchView("feed");
 
   $$(".admin-tab").forEach((t) => t.onclick = () => {
@@ -1790,7 +2148,7 @@
               <div class="review-actions">
                 <button class="btn btn-sm btn-approve" type="button" data-action="approve">通过</button>
                 <button class="btn btn-sm btn-reject" type="button" data-action="reject">拒绝</button>
-                <button class="btn btn-sm btn-soft" type="button" data-action="regen-note" title="重新整理墙边话">📝 重新整理</button>
+                <button class="btn btn-sm btn-soft" type="button" data-action="regen-note" title="重新整理墙边话">重新整理</button>
               </div>
             </div>`).join("")
           : '<p class="admin-empty">没有待审核的内容。</p>';
@@ -1819,7 +2177,7 @@
               await api(`/admin/entries/${id}/ai-note/regenerate`, { method: "POST" });
               toast("墙边话已重新整理");
             } catch (err) { toast(err.message); }
-            finally { btn.disabled = false; btn.textContent = "📝 重新整理"; }
+            finally { btn.disabled = false; btn.textContent = "重新整理"; }
           };
         });
       } catch (err) {
@@ -2125,7 +2483,7 @@
   $("#aiPolishBtn").onclick = async () => {
     const story = $("#pubStory").value.trim();
     if (story.length < 20) { toast("再多写两句，我才顺得动"); return; }
-    if (story.length > 2000) { toast("这篇够完整了，不用顺"); return; }
+    if (story.length > 2000) { toast("太长了，小忆顺不动，可以分段贴"); return; }
     const btn = $("#aiPolishBtn");
     const note = $("#aiPolishNote");
     const body = $("#aiPolishBody");

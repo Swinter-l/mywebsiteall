@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#efe5d2">
   <meta name="description" content="校园记忆墙：每个人写下校园里的一个词和一段故事，贴在墙上；所有人都能来看，登录后可以留言。">
-  <title>词云灵感 · 校园记忆 当前网站不招商</title>
+  <title>词云灵感 · 校园记忆墙</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect x='4' y='4' width='40' height='40' rx='5' fill='%23a83a2a'/%3E%3Ctext x='24' y='34' text-anchor='middle' font-size='26' font-family='KaiTi,serif' fill='%23fbf3e4'%3E忆%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="fonts/lxgwwenkai.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="fonts/lxgwwenkai.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
   <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 </svg>
 
 <!-- ==================== AUTH MODAL ==================== -->
@@ -57,7 +58,7 @@
           </svg>
         </span>
         <span class="poster-kicker">校园记忆墙</span>
-        <span class="poster-kicker">本网站不招商招坐骑</span>
+
       </div>
       <h2 class="poster-title">有些日子，<br>值得被一个词记住。</h2>
       <div class="poster-notes">
@@ -180,8 +181,8 @@
     </div>
 
     <nav class="view-tabs" aria-label="视图切换">
-      <button class="view-tab active" data-view="cloud" type="button">词云</button>
-      <button class="view-tab" data-view="feed" type="button">留言板</button>
+      <button class="view-tab active" data-view="cloud" data-cat-target="board" type="button">词云</button>
+      <button class="view-tab" data-view="feed" data-cat-target="feed" type="button">留言板</button>
     </nav>
 
     <div class="top-actions">
@@ -189,7 +190,7 @@
         <svg class="ico search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
         <input class="search-input" id="searchInput" type="search" placeholder="找一段记忆…" aria-label="搜索词条、故事或作者">
       </div>
-      <button class="btn btn-primary btn-publish" id="publishBtn" type="button">
+      <button class="btn btn-primary btn-publish" id="publishBtn" data-cat-target="publish" type="button">
         <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
         <span>贴一个词</span>
       </button>
@@ -199,16 +200,23 @@
           <span class="notif-badge" id="notifBadge" hidden>0</span>
         </button>
         <button class="btn btn-ghost btn-sm login-btn" id="loginBtn" type="button" style="visibility:hidden">登录</button>
-        <button class="icon-btn avatar-btn" id="avatarBtn" type="button" aria-label="个人中心" title="个人中心" hidden>
+        <button class="icon-btn avatar-btn" id="avatarBtn" data-cat-target="profile" type="button" aria-label="个人中心" title="个人中心" hidden>
           <img class="header-avatar-img" id="headerAvatarImg" hidden alt="">
           <span class="avatar-circle" id="avatarCircle">U</span>
         </button>
-        <button class="icon-btn" id="adminBtn" type="button" aria-label="管理后台" title="管理后台" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg>
-        </button>
-        <button class="icon-btn" id="logoutBtn" type="button" aria-label="退出登录" title="退出登录" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-logout"></use></svg>
-        </button>
+        <div class="user-menu-wrap" id="userMenuWrap" hidden>
+          <button class="icon-btn user-menu-toggle" id="userMenuToggle" type="button" aria-label="更多操作" aria-expanded="false">
+            <svg class="ico" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </button>
+          <div class="user-menu" id="userMenu" hidden>
+            <button class="user-menu-item" id="adminBtn" type="button" hidden>
+              <svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg> 管理后台
+            </button>
+            <button class="user-menu-item" id="logoutBtn" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#i-logout"></use></svg> 退出登录
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -220,19 +228,15 @@
       <h1>有些日子，值得被一个词记住</h1>
       <p class="cloud-lede">词越大，是被更多人提起的校园瞬间。点一个词，看看它背后的故事。</p>
     </section>
-    <!-- 每日一词纸条 -->
-    <div class="daily-prompt-strip" id="dailyPromptStrip" hidden>
-      <div class="daily-prompt-inner">
-        <span class="daily-prompt-label">今日一词</span>
-        <strong class="daily-prompt-word" id="dailyPromptWord"></strong>
-        <p class="daily-prompt-question" id="dailyPromptQuestion"></p>
-        <div class="daily-prompt-footer">
-          <button class="btn btn-sm btn-primary daily-prompt-btn" id="dailyPromptPostBtn" type="button">贴这个词</button>
-          <span class="daily-prompt-count" id="dailyPromptCount"></span>
-        </div>
-      </div>
-    </div>
     <div class="cloud-board">
+      <img class="scene-cat-tree" src="sprites/xiaoyi/cat-tree.webp" alt="" aria-hidden="true">
+      <img class="scene-cat-bed" src="sprites/xiaoyi/cat-bed.webp" alt="" aria-hidden="true">
+      <div class="board-eave" aria-hidden="true"></div>
+      <!-- 每日一词：黑板内粉笔字行 -->
+      <button class="daily-chalk-line" id="dailyPromptStrip" type="button" hidden>
+        <span class="daily-chalk-text" id="dailyChalkText"></span>
+        <span class="daily-chalk-count" id="dailyPromptCount" hidden></span>
+      </button>
       <div class="cloud-field" id="cloudField"></div>
     </div>
     <div class="cloud-pager" id="cloudPager" hidden>
@@ -248,7 +252,7 @@
       <div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#i-note"></use></svg></div>
       <h2>墙上还空着</h2>
       <p>来贴第一张便签，写下你在校园里记得的那一天。</p>
-      <button class="btn btn-primary" id="emptyPublishBtn" type="button">贴第一个词</button>
+      <button class="btn btn-primary" id="emptyPublishBtn" data-cat-target="publish" type="button">贴第一个词</button>
     </div>
   </main>
 
@@ -278,38 +282,110 @@
     <div class="feed-grid" id="feedGrid"></div>
     <div class="feed-empty" id="feedEmpty" hidden>
       <p id="feedEmptyText">这里还没有人贴词条。</p>
-      <button class="btn btn-primary btn-sm" id="feedEmptyPublishBtn" type="button">贴第一个词</button>
+      <button class="btn btn-primary btn-sm" id="feedEmptyPublishBtn" data-cat-target="publish" type="button">贴第一个词</button>
       <button class="btn btn-soft btn-sm" id="feedClearSearchBtn" type="button" hidden>清除筛选条件</button>
     </div>
   </main>
 
   <!-- ===== ENTRY DETAIL VIEW ===== -->
   <main class="view-panel" id="detailView" aria-label="词条详情">
-    <button class="back-link" id="detailBackBtn" type="button">
-      <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 回到留言板
-    </button>
-    <article class="entry-detail" id="entryDetail"></article>
-    <!-- 墙边话纸条 (三期) -->
-    <div class="ai-note-strip" id="aiNoteStrip" hidden>
-      <div class="ai-note-inner">
-        <span class="ai-note-label">📝 小忆的墙边话</span>
-        <p class="ai-note-summary" id="aiNoteSummary" hidden></p>
-        <button class="ai-note-question-btn" id="aiNoteQuestionBtn" type="button" hidden></button>
-        <div class="ai-note-related" id="aiNoteRelated" hidden></div>
-      </div>
+    <!-- 手机紧凑吸顶栏 -->
+    <div class="detail-mobile-topbar" id="detailMobileTopbar" hidden>
+      <button class="detail-topbar-btn" id="detailMobileBackBtn" type="button" aria-label="返回">
+        <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+      </button>
+      <span class="detail-topbar-title" id="detailMobileTitle"></span>
+      <button class="detail-topbar-btn" id="detailMobileShareBtn" type="button" aria-label="分享">
+        <svg class="ico" aria-hidden="true"><use href="#i-share"></use></svg>
+      </button>
+      <span class="detail-progress-track" id="detailProgressTrackMobile"><span class="detail-progress-bar" id="detailProgressBarMobile"></span></span>
     </div>
-    <section class="comment-section" id="commentSection">
-      <h3 class="comment-heading">说说你最难忘的那一刻</h3>
-      <div class="comment-compose" id="commentCompose">
-        <p class="field-rules">最多 500 字，请文明发言。Ctrl+Enter 发送。</p>
-        <textarea class="input comment-input" id="commentInput" placeholder="写一句留言…（Ctrl+Enter 发送）" rows="3" maxlength="500"></textarea>
-        <button class="btn btn-primary btn-sm" id="commentSubmitBtn" type="button">发布留言</button>
+    <div class="detail-layout" id="detailLayout">
+      <!-- 左栏 -->
+      <aside class="detail-side detail-side-left" id="detailSideLeft">
+        <button class="back-link" id="detailBackBtn" type="button">
+          <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 回到词云墙
+        </button>
+        <div class="detail-author-card" id="detailAuthorCard"></div>
+        <div class="detail-archive" id="detailArchive"></div>
+        <div class="detail-actions" id="detailActions"></div>
+        <div class="detail-progress" id="detailProgressDesktop"><span class="detail-progress-bar" id="detailProgressBar"></span></div>
+      </aside>
+      <!-- 中栏：标题头 + 正文 + 评论区 -->
+      <div class="detail-main" id="detailMain">
+        <article class="entry-detail detail-head" id="entryHead"></article>
+        <article class="entry-detail detail-story-wrap" id="entryStory"></article>
+        <section class="comment-section" id="commentSection">
+          <h3 class="comment-heading">说说你最难忘的那一刻</h3>
+          <div class="comment-compose" id="commentCompose">
+            <textarea class="input comment-input" id="commentInput" placeholder="写一句留言…（Ctrl+Enter 发送）" rows="3" maxlength="500"></textarea>
+            <button class="btn btn-primary btn-sm" id="commentSubmitBtn" type="button">发布留言</button>
+          </div>
+          <p class="field-rules comment-rules" id="commentRules">最多 500 字，请文明发言。Ctrl+Enter 发送。</p>
+          <p class="comment-login-hint" id="commentLoginHint" hidden>
+            <button type="button" class="link-btn" id="commentLoginLink">登录</button>后即可留言
+          </p>
+          <div class="comment-list" id="commentList"></div>
+        </section>
       </div>
-      <p class="comment-login-hint" id="commentLoginHint" hidden>
-        <button type="button" class="link-btn" id="commentLoginLink">登录</button>后即可留言
-      </p>
-      <div class="comment-list" id="commentList"></div>
-    </section>
+      <!-- 右栏 -->
+      <aside class="detail-side detail-side-right" id="detailSideRight">
+        <!-- 墙边话纸条 (三期) -->
+        <div class="ai-note-strip detail-ai-note" id="aiNoteStrip" hidden>
+          <div class="ai-note-inner">
+            <span class="ai-note-label"><span class="stamp-yi" aria-hidden="true">忆</span> 小忆的墙边话</span>
+            <p class="ai-note-placeholder" id="aiNotePlaceholder" hidden>小忆在看这面墙…</p>
+            <p class="ai-note-summary" id="aiNoteSummary" hidden></p>
+            <button class="ai-note-question-btn" id="aiNoteQuestionBtn" type="button" hidden></button>
+            <button class="ai-note-expand-btn" id="aiNoteExpandBtn" type="button" hidden>展开</button>
+            <div class="ai-note-related" id="aiNoteRelated" hidden></div>
+          </div>
+        </div>
+        <!-- 相关词 -->
+        <div class="detail-related" id="detailRelated" hidden>
+          <h4 class="detail-side-title">墙上还有</h4>
+          <div class="detail-related-list" id="detailRelatedList"></div>
+        </div>
+        <!-- 最新两条留言 -->
+        <div class="detail-latest-comments" id="detailLatestComments" hidden>
+          <h4 class="detail-side-title">大家最难忘的那一刻</h4>
+          <div class="detail-latest-list" id="detailLatestList"></div>
+          <button class="btn btn-soft btn-sm detail-jump-comment-btn" id="detailJumpCommentBtn" type="button">说说你的那一刻</button>
+        </div>
+        <!-- 上一个/下一个词 -->
+        <div class="detail-nav-words" id="detailNavWords">
+          <button class="detail-nav-btn" id="detailPrevWordBtn" type="button">
+            <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> <span class="detail-nav-word" id="detailPrevWordName">上一个词</span>
+          </button>
+          <button class="detail-nav-btn" id="detailNextWordBtn" type="button">
+            <span class="detail-nav-word" id="detailNextWordName">下一个词</span> <svg class="ico" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </div>
+        <!-- 小忆空落点（本轮仅占位，不做可见 UI / emoji / 代码画猫） -->
+        <span class="xiaoyi-anchor" data-xiaoyi-anchor="desktop" hidden aria-hidden="true"></span>
+      </aside>
+      <!-- 小忆空落点（手机 fixed 右下角） -->
+      <span class="xiaoyi-anchor" data-xiaoyi-anchor="mobile" hidden aria-hidden="true"></span>
+    </div>
+    <!-- 底部吸顶操作栏（手机） -->
+    <div class="detail-bottom-bar" id="detailBottomBar" hidden>
+      <button class="detail-bottom-btn" id="mobileLikeBtn" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-heart"></use></svg><span>赞</span>
+      </button>
+      <button class="detail-bottom-btn" id="mobileFavBtn" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-bookmark"></use></svg><span>收藏</span>
+      </button>
+      <button class="detail-bottom-btn" id="mobileCommentBtn" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-message"></use></svg><span>评论</span>
+      </button>
+      <button class="detail-bottom-btn" id="mobileShareBtn" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-share"></use></svg><span>分享</span>
+      </button>
+    </div>
+    <!-- 看大图 -->
+    <div class="detail-lightbox" id="detailLightbox" hidden>
+      <img id="detailLightboxImg" alt="词条配图大图">
+    </div>
   </main>
 
   <!-- ===== PUBLISH VIEW ===== -->
@@ -349,8 +425,8 @@
             <input type="file" id="pubImage" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
             <div class="upload-placeholder" id="uploadPlaceholder">
               <svg class="ico" aria-hidden="true"><use href="#i-image"></use></svg>
-              <span>把照片拖到这里，或点击上传</span>
-              <small>JPG / PNG / WebP / GIF，最大 5MB</small>
+              <span>加一张配图</span>
+              <small>≤5MB</small>
             </div>
             <img class="upload-preview" id="uploadPreview" hidden alt="预览">
             <button class="upload-remove" id="uploadRemove" type="button" hidden aria-label="移除图片">
@@ -360,9 +436,9 @@
         </div>
         <div class="field">
           <label for="pubStory">故事</label>
-          <textarea class="input" id="pubStory" placeholder="讲讲这个词背后的故事（可不填）…" rows="6" maxlength="10000"></textarea>
+          <textarea class="input" id="pubStory" placeholder="讲讲这个词背后的故事（可不填）…" rows="6" maxlength="20000"></textarea>
           <div class="field-story-actions">
-            <small class="field-hint">0-10000字，可不填 · <span id="storyCount">0</span>/10000</small>
+            <small class="field-hint">0-20000字，可不填 · <span id="storyCount">0</span>/20000</small>
             <button class="ai-btn" id="aiPolishBtn" type="button" hidden title="小忆帮你顺一下">
               <svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg> 顺一下
             </button>
@@ -526,6 +602,21 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<!-- ===== 守墙猫「小忆」 ===== -->
+<div class="xiaoyi" id="xiaoyi" aria-hidden="true">
+  <div class="xiaoyi-cat" id="xiaoyiCat" title="小忆">
+    <div class="xiaoyi-flip" id="xiaoyiFlip">
+      <img class="xiaoyi-img" id="xiaoyiImg" src="sprites/xiaoyi/sit.webp" alt="" draggable="false">
+    </div>
+  </div>
+  <div class="xiaoyi-bubble" id="xiaoyiBubble" hidden>
+    <span class="xiaoyi-bubble-text" id="xiaoyiBubbleText"></span>
+    <div class="xiaoyi-bubble-actions" id="xiaoyiBubbleActions" hidden></div>
+    <button class="xiaoyi-bubble-close" id="xiaoyiBubbleClose" type="button" aria-label="关闭">&times;</button>
+  </div>
+</div>
+
+<script src="app.js?v=3"></script>
+<script src="xiaoyi.js?v=3"></script>
 </body>
 </html>

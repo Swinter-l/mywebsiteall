@@ -20,38 +20,87 @@ const MAX_UPLOAD_SIZE = 5 * 1024 * 1024; // 5MB
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // ===== 每日一词兜底话题池（30条，按日期轮换）=====
-const DAILY_PROMPT_POOL = [
+// Season-aware fallback pools: month → pool. Dec/Jan = 期末周, Jun/Jul = 毕业季, Sep = 开学季, others = 日常.
+const DAILY_POOL_FINALS = [
+  { word: "期末周", question: "你熬过最晚的一夜，是因为什么？" },
   { word: "最后一盏灯", question: "你在学校熬过最晚的一夜，是因为什么？" },
-  { word: "食堂阿姨", question: "食堂阿姨给你多打过哪道菜？" },
-  { word: "操场夜跑", question: "你最后一次在操场跑步是什么时候，和谁一起？" },
   { word: "图书馆占座", question: "你为了占座做过最拼的事是什么？" },
-  { word: "期末周", question: "期末周你靠什么撑过来的？" },
-  { word: "开学第一天", question: "开学第一天你迷路了吗？" },
-  { word: "毕业照", question: "拍毕业照那天发生了什么意外？" },
+  { word: "考试前一晚", question: "考试前一晚你在干什么？" },
+  { word: "复习到崩溃", question: "哪门课让你复习到想撕书？" },
+  { word: "考场", question: "考场上你遇到过最离谱的事是什么？" },
+  { word: "挂科边缘", question: "你最悬的一次及格是多少分？" },
+  { word: "寒假回家", question: "放假回家路上发生了什么难忘的事？" },
+  { word: "深夜emo", question: "在学校哪个瞬间你突然特别想家？" },
   { word: "宿舍夜聊", question: "你们宿舍熄灯后聊过最离谱的话题是什么？" },
   { word: "早八", question: "你最惨的一次赶早八是什么经历？" },
+  { word: "食堂阿姨", question: "食堂阿姨给你多打过哪道菜？" }
+];
+// 岁末池（12月）：期末 + 冬至 + 圣诞 + 跨年，避免月底仍抽到"宿舍夜聊"等不应的词
+const DAILY_POOL_DEC = [
+  { word: "期末周", question: "你熬过最晚的一夜，是因为什么？" },
+  { word: "考试前一晚", question: "考试前一晚你在干什么？" },
+  { word: "图书馆占座", question: "你为了占座做过最拼的事是什么？" },
+  { word: "冬至", question: "冬至那天你吃的是饺子还是汤圆？" },
+  { word: "平安夜", question: "平安夜你和谁一起过，做了什么？" },
+  { word: "圣诞", question: "这个圣诞你有没有收到过特别的礼物？" },
+  { word: "跨年", question: "去年跨年你在哪，和谁一起倒数的？" },
+  { word: "新年愿望", question: "新的一年你最想实现的一件事是什么？" },
+  { word: "这一年", question: "这一年你最想感谢的人是谁？" },
+  { word: "寒假回家", question: "放假回家路上发生了什么难忘的事？" },
+  { word: "初雪", question: "你在学校见过最难忘的一场雪是什么时候？" },
+  { word: "年末总结", question: "给这一年的自己写一句话吧。" }
+];
+const DAILY_POOL_GRAD = [
+  { word: "毕业照", question: "拍毕业照那天发生了什么意外？" },
+  { word: "毕业旅行", question: "毕业旅行去了哪里，有什么遗憾？" },
+  { word: "再见室友", question: "最后一次离开宿舍时你回头看了吗？" },
+  { word: "散伙饭", question: "散伙饭上谁先哭的？" },
+  { word: "答辩", question: "答辩时老师问了你什么答不上来的问题？" },
+  { word: "学士服", question: "穿学士服拍照时发生了什么好笑的事？" },
+  { word: "最后一课", question: "大学最后一节课你坐在哪个位置？" },
+  { word: "实习第一天", question: "实习第一天你犯了什么错？" },
+  { word: "宿舍夜聊", question: "你们宿舍熄灯后聊过最离谱的话题是什么？" },
+  { word: "校园猫", question: "你喂过学校里哪只猫？它叫什么？" }
+];
+const DAILY_POOL_SEPT = [
+  { word: "开学第一天", question: "开学第一天你迷路了吗？" },
+  { word: "军训", question: "军训时你干过最偷懒的事是什么？" },
   { word: "社团面试", question: "社团面试时你说过最紧张的一句话是什么？" },
+  { word: "第一次点名", question: "第一次被老师点到名时你在干嘛？" },
+  { word: "选课大战", question: "抢课那天你的手速有多快？" },
+  { word: "新室友", question: "见到新室友第一面你们说了什么？" },
+  { word: "食堂阿姨", question: "食堂阿姨给你多打过哪道菜？" },
+  { word: "校园广播", question: "校园广播放过哪首歌让你突然停下来听？" },
+  { word: "快递站", question: "你在快递站等过最久的一个包裹是什么？" },
+  { word: "校门口小吃", question: "校门口你最爱哪家摊子？老板认识你吗？" }
+];
+const DAILY_POOL_DAILY = [
+  { word: "食堂阿姨", question: "食堂阿姨给你多打过哪道菜？" },
+  { word: "操场夜跑", question: "你最后一次在操场跑步是什么时候，和谁一起？" },
+  { word: "宿舍夜聊", question: "你们宿舍熄灯后聊过最离谱的话题是什么？" },
+  { word: "早八", question: "你最惨的一次赶早八是什么经历？" },
   { word: "校园猫", question: "你喂过学校里哪只猫？它叫什么？" },
   { word: "快递站", question: "你在快递站等过最久的一个包裹是什么？" },
   { word: "雨天没伞", question: "下雨没带伞那次，是谁和你一起淋回去的？" },
-  { word: "考试前一晚", question: "考试前一晚你在干什么？" },
-  { word: "第一次点名", question: "第一次被老师点到名时你在干嘛？" },
   { word: "校门口小吃", question: "校门口你最爱哪家摊子？老板认识你吗？" },
   { word: "运动会", question: "运动会上你们班最搞笑的一幕是什么？" },
-  { word: "选课大战", question: "抢课那天你的手速有多快？" },
-  { word: "实习第一天", question: "实习第一天你犯了什么错？" },
-  { word: "寒假回家", question: "放假回家路上发生了什么难忘的事？" },
   { word: "课堂走神", question: "上课走神时你在想什么？" },
   { word: "小组作业", question: "小组作业里你遇到过最奇葩的队友是什么样的？" },
   { word: "校园广播", question: "校园广播放过哪首歌让你突然停下来听？" },
   { word: "体测", question: "体测800/1000米你跑完是什么状态？" },
   { word: "奖学金", question: "拿到奖学金那一刻你想到的第一个人是谁？" },
   { word: "迟到翻墙", question: "你迟到时用过最离谱的进门方式是什么？" },
-  { word: "深夜emo", question: "在学校哪个瞬间你突然特别想家？" },
-  { word: "毕业旅行", question: "毕业旅行去了哪里，有什么遗憾？" },
   { word: "教室后排", question: "坐在教室后排的你都在干什么？" },
-  { word: "再见室友", question: "最后一次离开宿舍时你回头看了吗？" }
+  { word: "深夜emo", question: "在学校哪个瞬间你突然特别想家？" },
+  { word: "图书馆占座", question: "你为了占座做过最拼的事是什么？" }
 ];
+function getDailyPool(month) {
+  if (month === 12) return DAILY_POOL_DEC;  // 岁末专属
+  if (month === 1) return DAILY_POOL_FINALS;
+  if (month === 6 || month === 7) return DAILY_POOL_GRAD;
+  if (month === 9) return DAILY_POOL_SEPT;
+  return DAILY_POOL_DAILY;
+}
 
 const DB_CONFIG = {
   host: process.env.DB_HOST || "你数据库所在的主机的地址",
@@ -125,8 +174,12 @@ function verifyPassword(pwd, hash) {
 }
 
 // ===== Async AI note generation helper (三期) =====
+const aiNotePending = new Set();
 async function generateEntryNoteAsync(entryId, force = false) {
   if (!ai.isAvailable()) return;
+  if (aiNotePending.has(entryId)) return;
+  aiNotePending.add(entryId);
+  try {
   const [entryRows] = await pool.query("SELECT id, keyword, story, category, comment_count FROM entries WHERE id = ? AND status = 'published'", [entryId]);
   if (!entryRows.length) return;
   const entry = entryRows[0];
@@ -150,6 +203,9 @@ async function generateEntryNoteAsync(entryId, force = false) {
      ON DUPLICATE KEY UPDATE summary = VALUES(summary), question = VALUES(question), related_json = VALUES(related_json), comment_count_snapshot = VALUES(comment_count_snapshot), generated_at = NOW()`,
     [entryId, result.summary || null, result.question || null, JSON.stringify(result.related || []), entry.comment_count]
   );
+  } finally {
+    aiNotePending.delete(entryId);
+  }
 }
 
 // Session store (MySQL, survives restarts)
@@ -179,11 +235,18 @@ async function deleteSession(token) {
 function parseBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
-    req.on("data", c => body += c);
+    let size = 0;
+    const MAX_JSON_BODY = 2 * 1024 * 1024; // 2MB for JSON bodies (20000 chars story + overhead)
+    req.on("data", c => {
+      size += c.length;
+      if (size > MAX_JSON_BODY) { req.destroy(); reject(new Error("请求体过大")); return; }
+      body += c;
+    });
     req.on("end", () => {
       try { resolve(JSON.parse(body || "{}")); }
       catch(e) { resolve({}); }
     });
+    req.on("error", () => resolve({}));
   });
 }
 
@@ -306,6 +369,7 @@ const mime = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".webmanifest": "application/manifest+json",
@@ -696,8 +760,8 @@ async function handleAPI(req, res, urlPath) {
       }
       const kw = String(keyword).trim();
       if (kw.length > 20) return jsonResponse(res, { error: "关键词最多20字" }, 400);
-      if (typeof story === "string" && story.length > 10000) {
-        return jsonResponse(res, { error: "故事最多10000字" }, 400);
+      if (typeof story === "string" && story.length > 20000) {
+        return jsonResponse(res, { error: "故事最多20000字" }, 400);
       }
       const validCats = ["活动", "学习", "社团", "生活", "心情", "其他"];
       const cat = validCats.includes(category) ? category : "其他";
@@ -891,7 +955,7 @@ async function handleAPI(req, res, urlPath) {
     // Cloud words (for word cloud view)
     if (urlPath === "/api/cloud" && method === "GET") {
       const [rows] = await pool.query(
-        "SELECT keyword, SUM(likes + comment_count + 1) as score FROM entries WHERE status = 'published' GROUP BY keyword ORDER BY score DESC LIMIT 100"
+        "SELECT keyword, SUM(likes + comment_count + 1) as score, SUBSTRING_INDEX(GROUP_CONCAT(category ORDER BY likes + comment_count DESC), ',', 1) as category FROM entries WHERE status = 'published' GROUP BY keyword ORDER BY score DESC LIMIT 100"
       );
       return jsonResponse(res, { words: rows });
     }
@@ -1083,7 +1147,7 @@ async function handleAPI(req, res, urlPath) {
       const body = await parseBody(req);
       const story = (body.story || "").trim();
       if (story.length < 20) return jsonResponse(res, { error: "再多写两句，我才顺得动" }, 400);
-      if (story.length > 2000) return jsonResponse(res, { error: "这篇够完整了，不用顺" }, 400);
+      if (story.length > 2000) return jsonResponse(res, { error: "太长了，小忆顺不动，可以分段贴" }, 400);
 
       // Check per-user daily limit
       const [[{ cnt: userCnt }]] = await pool.query(
@@ -1117,12 +1181,15 @@ async function handleAPI(req, res, urlPath) {
       if (rows.length) {
         prompt = rows[0];
       } else {
-        // Fallback: rotate pool by day-of-year
+        // Fallback: season-aware pool, rotate by day-of-year (December uses day-of-month for festive late-month words)
         const now = new Date();
         const startOfYear = new Date(now.getFullYear(), 0, 0);
         const dayOfYear = Math.floor((now - startOfYear) / 86400000);
-        const idx = dayOfYear % DAILY_PROMPT_POOL.length;
-        const fallback = DAILY_PROMPT_POOL[idx];
+        const month = now.getMonth() + 1;
+        const pool = getDailyPool(month);
+        const dayIdx = month === 12 ? now.getDate() : dayOfYear;
+        const idx = dayIdx % pool.length;
+        const fallback = pool[idx];
         prompt = { id: null, word: fallback.word, question: fallback.question, source: "pool", prompt_date: now.toISOString().slice(0, 10) };
       }
       // Count responses for this prompt today
@@ -1220,7 +1287,7 @@ async function handleAPI(req, res, urlPath) {
 
       // No cache: trigger async generation, return empty now
       generateEntryNoteAsync(entryId).catch(() => {});
-      return jsonResponse(res, { note: null });
+      return jsonResponse(res, { note: null, generating: ai.isAvailable() });
     }
 
     // Admin: force regenerate AI note
@@ -1295,7 +1362,7 @@ async function handleRequest(req, res) {
   // Whitelist directories: only root, /uploads/, /avatars/
   const relPath = path.relative(WEB_ROOT, fullPath);
   const firstDir = relPath.split(path.sep)[0];
-  const allowedDirs = new Set(["uploads", "avatars"]);
+  const allowedDirs = new Set(["uploads", "avatars", "sprites"]);
   if (relPath.includes(path.sep) && !allowedDirs.has(firstDir)) {
     res.writeHead(404);
     return res.end("Not Found");
