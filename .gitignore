@@ -1,4 +1,5 @@
 node_modules/
+.codeartsdoer/
 uploads/
 *.log
 .DS_Store

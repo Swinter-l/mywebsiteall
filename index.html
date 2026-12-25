@@ -228,31 +228,41 @@
       <h1>有些日子，值得被一个词记住</h1>
       <p class="cloud-lede">词越大，是被更多人提起的校园瞬间。点一个词，看看它背后的故事。</p>
     </section>
-    <div class="cloud-board">
-      <img class="scene-cat-tree" src="sprites/xiaoyi/cat-tree.webp" alt="" aria-hidden="true">
-      <img class="scene-cat-bed" src="sprites/xiaoyi/cat-bed.webp" alt="" aria-hidden="true">
-      <div class="board-eave" aria-hidden="true"></div>
-      <!-- 每日一词：黑板内粉笔字行 -->
-      <button class="daily-chalk-line" id="dailyPromptStrip" type="button" hidden>
-        <span class="daily-chalk-text" id="dailyChalkText"></span>
-        <span class="daily-chalk-count" id="dailyPromptCount" hidden></span>
-      </button>
-      <div class="cloud-field" id="cloudField"></div>
-    </div>
-    <div class="cloud-pager" id="cloudPager" hidden>
-      <button class="cloud-pager-btn" id="cloudPrevBtn" type="button" aria-label="上一页">
-        <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
-      </button>
-      <span class="cloud-pager-info" id="cloudPagerInfo"></span>
-      <button class="cloud-pager-btn" id="cloudNextBtn" type="button" aria-label="下一页">
-        <svg class="ico" aria-hidden="true" style="transform:scaleX(-1)"><use href="#i-arrow-left"></use></svg>
-      </button>
-    </div>
-    <div class="empty-cloud" id="emptyCloud" hidden>
-      <div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#i-note"></use></svg></div>
-      <h2>墙上还空着</h2>
-      <p>来贴第一张便签，写下你在校园里记得的那一天。</p>
-      <button class="btn btn-primary" id="emptyPublishBtn" data-cat-target="publish" type="button">贴第一个词</button>
+    <div class="cloud-home-layout">
+      <div class="cloud-scene-center">
+        <div class="cloud-board">
+          <div class="board-eave" aria-hidden="true"></div>
+          <div class="cloud-field" id="cloudField"></div>
+        </div>
+        <div class="cloud-pager" id="cloudPager" hidden>
+          <button class="cloud-pager-btn" id="cloudPrevBtn" type="button" aria-label="上一页">
+            <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+          </button>
+          <span class="cloud-pager-info" id="cloudPagerInfo"></span>
+          <button class="cloud-pager-btn" id="cloudNextBtn" type="button" aria-label="下一页">
+            <svg class="ico" aria-hidden="true" style="transform:scaleX(-1)"><use href="#i-arrow-left"></use></svg>
+          </button>
+        </div>
+        <div class="empty-cloud" id="emptyCloud" hidden>
+          <div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#i-note"></use></svg></div>
+          <h2>墙上还空着</h2>
+          <p>来贴第一张便签，写下你在校园里记得的那一天。</p>
+          <button class="btn btn-primary" id="emptyPublishBtn" data-cat-target="publish" type="button">贴第一个词</button>
+        </div>
+      </div>
+      <aside class="cloud-scene-right" aria-label="墙边纸条">
+        <div class="cloud-note-stack">
+          <button class="daily-chalk-line scene-paper-note" id="dailyPromptStrip" type="button" hidden>
+            <span class="daily-chalk-text" id="dailyChalkText"></span>
+            <span class="daily-chalk-count" id="dailyPromptCount" hidden></span>
+          </button>
+          <button class="cloud-latest-note scene-paper-note" id="cloudLatestNote" type="button" hidden>
+            <span class="cloud-note-label">最新贴词</span>
+            <strong id="cloudLatestWord"></strong>
+            <span class="cloud-latest-meta" id="cloudLatestMeta"></span>
+          </button>
+        </div>
+      </aside>
     </div>
   </main>
 
@@ -301,20 +311,34 @@
       <span class="detail-progress-track" id="detailProgressTrackMobile"><span class="detail-progress-bar" id="detailProgressBarMobile"></span></span>
     </div>
     <div class="detail-layout" id="detailLayout">
-      <!-- 左栏 -->
+      <!-- 左栏：作者、档案与阅读状态 -->
       <aside class="detail-side detail-side-left" id="detailSideLeft">
         <button class="back-link" id="detailBackBtn" type="button">
           <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> 回到词云墙
         </button>
         <div class="detail-author-card" id="detailAuthorCard"></div>
-        <div class="detail-archive" id="detailArchive"></div>
+        <section class="detail-archive-section" aria-labelledby="detailArchiveTitle">
+          <h3 class="detail-archive-title" id="detailArchiveTitle">词条档案</h3>
+          <div class="detail-archive" id="detailArchive"></div>
+        </section>
         <div class="detail-actions" id="detailActions"></div>
-        <div class="detail-progress" id="detailProgressDesktop"><span class="detail-progress-bar" id="detailProgressBar"></span></div>
+        <section class="detail-reading-progress" aria-label="阅读进度">
+          <div class="detail-progress-meta"><span>阅读进度</span><span id="detailProgressText">已读 0%</span></div>
+          <div class="detail-progress" id="detailProgressDesktop" role="progressbar" aria-label="正文阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="detail-progress-bar" id="detailProgressBar"></span></div>
+          <p class="detail-progress-hint" id="detailProgressHint">继续慢慢看</p>
+        </section>
+        <section class="detail-author-entries" id="detailAuthorEntries" aria-labelledby="detailAuthorEntriesTitle" hidden>
+          <h3 class="detail-archive-title" id="detailAuthorEntriesTitle">这位作者还贴过</h3>
+          <div class="detail-author-entries-list" id="detailAuthorEntriesList"></div>
+        </section>
+        <p class="detail-side-motto">这面墙由大家一起贴起，<br>也由大家一起守着。</p>
       </aside>
-      <!-- 中栏：标题头 + 正文 + 评论区 -->
+      <!-- 中栏：一整张连续的长文纸张 -->
       <div class="detail-main" id="detailMain">
-        <article class="entry-detail detail-head" id="entryHead"></article>
-        <article class="entry-detail detail-story-wrap" id="entryStory"></article>
+        <div class="detail-paper" id="detailPaper">
+          <article class="entry-detail detail-head" id="entryHead"></article>
+          <article class="entry-detail detail-story-wrap" id="entryStory"></article>
+        </div>
         <section class="comment-section" id="commentSection">
           <h3 class="comment-heading">说说你最难忘的那一刻</h3>
           <div class="comment-compose" id="commentCompose">
@@ -328,43 +352,41 @@
           <div class="comment-list" id="commentList"></div>
         </section>
       </div>
-      <!-- 右栏 -->
+      <!-- 右栏：墙边话、相关词与留言摘要 -->
       <aside class="detail-side detail-side-right" id="detailSideRight">
-        <!-- 墙边话纸条 (三期) -->
         <div class="ai-note-strip detail-ai-note" id="aiNoteStrip" hidden>
           <div class="ai-note-inner">
-            <span class="ai-note-label"><span class="stamp-yi" aria-hidden="true">忆</span> 小忆的墙边话</span>
+            <span class="ai-note-label">墙边话<span class="stamp-yi" aria-hidden="true">忆</span></span>
             <p class="ai-note-placeholder" id="aiNotePlaceholder" hidden>小忆在看这面墙…</p>
             <p class="ai-note-summary" id="aiNoteSummary" hidden></p>
             <button class="ai-note-question-btn" id="aiNoteQuestionBtn" type="button" hidden></button>
+            <p class="ai-note-cta">写下来，贴在这面墙上。</p>
             <button class="ai-note-expand-btn" id="aiNoteExpandBtn" type="button" hidden>展开</button>
             <div class="ai-note-related" id="aiNoteRelated" hidden></div>
           </div>
         </div>
-        <!-- 相关词 -->
         <div class="detail-related" id="detailRelated" hidden>
-          <h4 class="detail-side-title">墙上还有</h4>
+          <h4 class="detail-side-title">相关词 <span aria-hidden="true">→</span></h4>
           <div class="detail-related-list" id="detailRelatedList"></div>
         </div>
-        <!-- 最新两条留言 -->
         <div class="detail-latest-comments" id="detailLatestComments" hidden>
-          <h4 class="detail-side-title">大家最难忘的那一刻</h4>
+          <h4 class="detail-side-title">大家最难忘的那一刻 <span aria-hidden="true">→</span></h4>
+          <button class="detail-view-all-comments" id="detailViewAllCommentsBtn" type="button">查看全部 <span id="detailCommentTotal">0</span> 条 →</button>
           <div class="detail-latest-list" id="detailLatestList"></div>
-          <button class="btn btn-soft btn-sm detail-jump-comment-btn" id="detailJumpCommentBtn" type="button">说说你的那一刻</button>
+          <button class="btn btn-primary btn-sm detail-jump-comment-btn" id="detailJumpCommentBtn" type="button">说说你的那一刻 <span aria-hidden="true">→</span></button>
         </div>
-        <!-- 上一个/下一个词 -->
         <div class="detail-nav-words" id="detailNavWords">
           <button class="detail-nav-btn" id="detailPrevWordBtn" type="button">
-            <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> <span class="detail-nav-word" id="detailPrevWordName">上一个词</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+            <span class="detail-nav-copy"><span class="detail-nav-label">上一个词</span><span class="detail-nav-word" id="detailPrevWordName">上一个词</span></span>
           </button>
-          <button class="detail-nav-btn" id="detailNextWordBtn" type="button">
-            <span class="detail-nav-word" id="detailNextWordName">下一个词</span> <svg class="ico" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          <button class="detail-nav-btn detail-nav-next" id="detailNextWordBtn" type="button">
+            <span class="detail-nav-copy"><span class="detail-nav-label">下一个词</span><span class="detail-nav-word" id="detailNextWordName">下一个词</span></span>
+            <svg class="ico detail-arrow-right" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
           </button>
         </div>
-        <!-- 小忆空落点（本轮仅占位，不做可见 UI / emoji / 代码画猫） -->
-        <span class="xiaoyi-anchor" data-xiaoyi-anchor="desktop" hidden aria-hidden="true"></span>
+        <span class="xiaoyi-anchor" data-xiaoyi-anchor="desktop" aria-hidden="true"></span>
       </aside>
-      <!-- 小忆空落点（手机 fixed 右下角） -->
       <span class="xiaoyi-anchor" data-xiaoyi-anchor="mobile" hidden aria-hidden="true"></span>
     </div>
     <!-- 底部吸顶操作栏（手机） -->

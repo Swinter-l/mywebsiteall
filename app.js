@@ -560,27 +560,22 @@
     const pageWords = cloudAllWords.slice(start, start + CLOUD_PAGE_SIZE);
     const maxScore = Math.max(...cloudAllWords.map((w) => w.score), 1);
 
-    // Scatter layout: deterministic pseudo-random positions filling the board,
-    // font size driven by heat ratio with strong contrast between hot/cold words.
+    // 先打散同热度词条，再由网格布局把热词均匀分到四个象限。
     const shuffled = pageWords.slice();
-    // Interleave hot and cold so big words spread across the board, not clumped in rows
     shuffled.sort((a, b) => (hashStr(a.keyword) % 97) - (hashStr(b.keyword) % 97));
+    const minSize = pageWords.length <= 16 ? 24 : 18;
+    const maxSize = pageWords.length <= 16 ? 72 : 54;
 
     field.innerHTML = shuffled.map((w) => {
       const ratio = w.score / maxScore;
-      // Strong size spread: cold ~0.8rem, hot ~3rem (power curve exaggerates heat)
-      const eased = Math.pow(ratio, 0.65);
-      const minS = 0.8, maxS = 3.0;
-      const base = minS + eased * (maxS - minS);
-      const size = `clamp(${minS}rem, ${(base * 0.55).toFixed(2)}rem + ${(eased * 2.2).toFixed(1)}vw, ${base.toFixed(2)}rem)`; // no trailing rem: clamp already carries units
+      const eased = Math.pow(ratio, 1.05);
+      const size = (minSize + eased * (maxSize - minSize)).toFixed(1);
       const h = hashStr(w.keyword);
-      const rot = (((h % 140) - 70) / 10).toFixed(2); // -7..7deg scatter tilt
+      const rot = (((h % 100) - 50) / 12).toFixed(2);
       const weight = ratio > 0.55 ? 700 : ratio > 0.25 ? 600 : 500;
       const cat = w.category || "其他";
-      // 统一用深色分类墨色，小词略降不透明度保证棕板对比度，不用浅色粉彩
       const color = CAT_COLORS[cat] || CAT_COLORS["其他"];
-      const opacity = 1;
-      return `<button class="cloud-word" type="button" data-kw="${esc(w.keyword)}" title="看看「${esc(w.keyword)}」" style="--rot:${rot}deg;font-size:${size};color:${color};opacity:${opacity};font-weight:${weight}">${esc(w.keyword)}</button>`;
+      return `<button class="cloud-word" type="button" data-kw="${esc(w.keyword)}" title="看看「${esc(w.keyword)}」" style="--rot:${rot}deg;font-size:${size}px;color:${color};opacity:1;font-weight:${weight}">${esc(w.keyword)}</button>`;
     }).join("");
 
     $$(".cloud-word", field).forEach((btn) => {
@@ -622,50 +617,112 @@
     }
   }
 
-  // 词云散布：绝对定位 + 贪心避让，按热度拉开字号、填满整块板面
+  // 分区网格 + 确定性抖动：热词轮流落入四个象限，空格只放不可点击纸签。
   function layoutCloudWords() {
     const field = $("#cloudField");
     if (!field) return;
+    field.querySelectorAll(".cloud-paper-decoration").forEach((el) => el.remove());
     const btns = [...field.querySelectorAll(".cloud-word")];
     if (!btns.length) return;
     const W = field.clientWidth;
     const H = field.clientHeight;
     if (W < 40 || H < 40) return;
-    const pad = 8;
-    // 大字先落位，锚定整体分布
+
+    const count = btns.length;
+    const cols = count <= 4 ? 2 : count <= 9 ? 3 : count <= 16 ? 4 : 5;
+    const rows = Math.ceil(count / cols);
+    const cellW = W / cols;
+    const cellH = H / rows;
+    const cells = [];
+    const buckets = [[], [], [], []];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const quadrant = (row >= rows / 2 ? 2 : 0) + (col >= cols / 2 ? 1 : 0);
+        const cell = { row, col, quadrant };
+        cells.push(cell);
+        buckets[quadrant].push(cell);
+      }
+    }
+    const slots = [];
+    const quadrantOrder = [0, 1, 3, 2];
+    while (slots.length < cells.length) {
+      quadrantOrder.forEach((quadrant) => {
+        if (buckets[quadrant].length) slots.push(buckets[quadrant].shift());
+      });
+    }
+
     const sized = btns
       .map((b) => ({ b, fs: parseFloat(getComputedStyle(b).fontSize) || 16 }))
       .sort((a, z) => z.fs - a.fs);
     const placed = [];
-    const rnd = (seed) => { const s = (seed * 2654435761 + 1013904223) >>> 0; return (s & 0x7fffffff) / 0x7fffffff; };
-    for (const item of sized) {
+    const rnd = (seed) => {
+      const s = (seed * 2654435761 + 1013904223) >>> 0;
+      return (s & 0x7fffffff) / 0x7fffffff;
+    };
+
+    sized.forEach((item, index) => {
       const b = item.b;
-      const rect = b.getBoundingClientRect();
-      const w = rect.width + pad;
-      const h = rect.height + pad;
-      const hw = w / 2, hh = h / 2;
+      const slot = slots[index];
       const base = hashStr(b.dataset.kw || "");
-      let bx = W / 2, by = H / 2, best = Infinity;
-      for (let a = 0; a < 180; a++) {
-        const s = (base + a * 0x9e3779b9) >>> 0;
-        const rx = rnd(s);
-        const ry = rnd((s ^ 0x5f356495) >>> 0);
-        const x = pad + hw + rx * (W - 2 * pad - w);
-        const y = pad + hh + ry * (H - 2 * pad - h);
-        let ov = 0;
-        for (const p of placed) {
-          const dx = Math.abs(x - p.x), dy = Math.abs(y - p.y);
-          if (dx < hw + p.hw && dy < hh + p.hh) {
-            ov += (hw + p.hw - dx) * (hh + p.hh - dy);
-          }
+      b.style.setProperty("--squeeze", "1");
+      let rect = b.getBoundingClientRect();
+      const maxWordWidth = cellW * .88;
+      if (rect.width > maxWordWidth) {
+        const fitRatio = maxWordWidth / rect.width;
+        const squeeze = Math.max(.6, fitRatio);
+        if (fitRatio < .6) {
+          const floor = count <= 16 ? 20 : 14;
+          const nextSize = Math.max(floor, item.fs * fitRatio / .6);
+          b.style.fontSize = nextSize.toFixed(1) + "px";
         }
-        if (ov < best) { best = ov; bx = x; by = y; }
-        if (ov === 0) break;
+        b.style.setProperty("--squeeze", squeeze.toFixed(3));
+        rect = b.getBoundingClientRect();
       }
-      b.style.left = Math.round(bx) + "px";
-      b.style.top = Math.round(by) + "px";
-      placed.push({ x: bx, y: by, hw, hh });
-    }
+      const w = rect.width + 8;
+      const h = rect.height + 8;
+      const hw = w / 2;
+      const hh = h / 2;
+      const centerX = (slot.col + .5) * cellW;
+      const centerY = (slot.row + .5) * cellH;
+      let bestX = centerX;
+      let bestY = centerY;
+      let bestOverlap = Infinity;
+
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const seed = (base + attempt * 0x9e3779b9) >>> 0;
+        const jitterX = (rnd(seed) - .5) * cellW * .22;
+        const jitterY = (rnd(seed ^ 0x5f356495) - .5) * cellH * .2;
+        const x = Math.max(hw + 6, Math.min(W - hw - 6, centerX + jitterX));
+        const y = Math.max(hh + 6, Math.min(H - hh - 6, centerY + jitterY));
+        let overlap = 0;
+        placed.forEach((p) => {
+          const dx = Math.abs(x - p.x);
+          const dy = Math.abs(y - p.y);
+          if (dx < hw + p.hw && dy < hh + p.hh) {
+            overlap += (hw + p.hw - dx) * (hh + p.hh - dy);
+          }
+        });
+        if (overlap < bestOverlap) {
+          bestOverlap = overlap;
+          bestX = x;
+          bestY = y;
+        }
+        if (overlap === 0) break;
+      }
+      b.style.left = Math.round(bestX) + "px";
+      b.style.top = Math.round(bestY) + "px";
+      placed.push({ x: bestX, y: bestY, hw, hh });
+    });
+
+    slots.slice(sized.length).forEach((slot) => {
+      const paper = document.createElement("span");
+      paper.className = "cloud-paper-decoration";
+      paper.setAttribute("aria-hidden", "true");
+      paper.style.left = Math.round((slot.col + .5) * cellW) + "px";
+      paper.style.top = Math.round((slot.row + .5) * cellH) + "px";
+      paper.style.setProperty("--rot", `${(slot.quadrant - 1.5) * 2}deg`);
+      field.appendChild(paper);
+    });
   }
 
   async function renderCloud() {
@@ -677,6 +734,7 @@
     empty.hidden = true;
     pager.hidden = true;
     field.innerHTML = '<p class="cloud-loading">正在把墙上的词搬出来…</p>';
+    loadLatestCloudNote();
     try {
       const data = await api("/cloud");
       if (!data.words || !data.words.length) {
@@ -688,6 +746,7 @@
       cloudAllWords = data.words;
       cloudPage = 0;
       renderCloudPage();
+      if (window.Xiaoyi && window.Xiaoyi.settleTo) window.Xiaoyi.settleTo("cloud");
     } catch (err) {
       field.innerHTML = `<p class="cloud-loading">${esc(err.message)}</p>`;
     }
@@ -716,6 +775,21 @@
       strip.hidden = false;
     } catch (e) {
       strip.hidden = true;
+    }
+  }
+
+  async function loadLatestCloudNote() {
+    const note = $("#cloudLatestNote");
+    try {
+      const data = await api("/entries?limit=1&sort=latest");
+      const latest = (data.entries || [])[0];
+      if (!latest) { note.hidden = true; return; }
+      $("#cloudLatestWord").textContent = latest.keyword;
+      $("#cloudLatestMeta").textContent = `${latest.nickname || "匿名"} 贴上 · 去看看 →`;
+      note.hidden = false;
+      note.onclick = () => openDetail(latest.id);
+    } catch (e) {
+      note.hidden = true;
     }
   }
 
@@ -799,6 +873,50 @@
     };
   }
 
+  function renderFeedFillers(grid) {
+    const realCards = $$(".feed-card:not(.skeleton-card)", grid).length;
+    const remainder = realCards % 3;
+    if (!remainder) return;
+
+    const invite = document.createElement("button");
+    invite.className = "feed-slot-card feed-invite-card";
+    invite.type = "button";
+    invite.innerHTML = `
+      <svg class="feed-paw-print" viewBox="0 0 64 64" aria-hidden="true">
+        <ellipse cx="32" cy="40" rx="14" ry="11"></ellipse>
+        <ellipse cx="14" cy="25" rx="6" ry="8" transform="rotate(-25 14 25)"></ellipse>
+        <ellipse cx="27" cy="16" rx="6" ry="8" transform="rotate(-8 27 16)"></ellipse>
+        <ellipse cx="42" cy="16" rx="6" ry="8" transform="rotate(8 42 16)"></ellipse>
+        <ellipse cx="52" cy="27" rx="6" ry="8" transform="rotate(25 52 27)"></ellipse>
+      </svg>
+      <span class="feed-slot-eyebrow">留一张空便签</span>
+      <strong>贴下一个词</strong>
+      <span class="feed-slot-copy">把最近想起的一件小事，也贴到这面墙上。</span>
+      <span class="feed-slot-link">去贴一个词 →</span>`;
+    invite.onclick = () => {
+      if (!currentUser) { openAuth("publish", "登录后就能把词贴到墙上。"); return; }
+      switchView("publish");
+    };
+    grid.appendChild(invite);
+
+    if (remainder === 1) {
+      const daily = document.createElement("button");
+      daily.className = "feed-slot-card feed-daily-card";
+      daily.type = "button";
+      const word = currentDailyPrompt && currentDailyPrompt.word;
+      daily.innerHTML = `
+        <span class="feed-slot-eyebrow">今日一词</span>
+        <strong>${esc(word || "今天的新词")}</strong>
+        <span class="feed-slot-copy">${esc((currentDailyPrompt && currentDailyPrompt.question) || "从最近想到的一件小事写起。")}</span>
+        <span class="feed-slot-link">贴这个词 →</span>`;
+      daily.onclick = () => {
+        if (word) $("#dailyPromptStrip").click();
+        else invite.click();
+      };
+      grid.appendChild(daily);
+    }
+  }
+
   async function renderFeed(append = false) {
     if (feedLoading) return;
     feedLoading = true;
@@ -806,6 +924,7 @@
     const empty = $("#feedEmpty");
     const existingLoadMore = grid.querySelector(".load-more-wrap");
     if (existingLoadMore) existingLoadMore.remove();
+    grid.querySelectorAll(".feed-slot-card").forEach((card) => card.remove());
 
     if (!append) {
       grid.innerHTML = Array.from({length: 6}, () => `<div class="feed-card skeleton-card" aria-hidden="true">
@@ -919,6 +1038,8 @@
         wrap.innerHTML = '<button class="btn btn-soft" id="loadMoreBtn" type="button">再翻一页</button>';
         grid.appendChild(wrap);
         $("#loadMoreBtn").onclick = () => { feedPage++; renderFeed(true); };
+      } else {
+        renderFeedFillers(grid);
       }
 
       $$(".feed-card", grid).forEach((c) => bindCard(c, () => openDetail(parseInt(c.dataset.id, 10))));
@@ -987,12 +1108,18 @@
     }
   }
 
-  async function renderAuthorCard(entry) {
+  async function renderAuthorCard(entry, detailSeq) {
     const el = $("#detailAuthorCard");
     let profile = null;
+    let authorEntries = [];
     if (entry.user_id) {
-      try { profile = (await api(`/users/${entry.user_id}`)).user; } catch (e) { /* ignore */ }
+      try {
+        const data = await api(`/users/${entry.user_id}`);
+        profile = data.user;
+        authorEntries = data.entries || [];
+      } catch (e) { /* 作者补充信息失败时保留基础详情 */ }
     }
+    if (detailSeq !== openDetailSeq) return;
     const count = profile ? profile.entry_count : "…";
     const storyLen = (entry.story || "").length;
     const readMin = Math.max(1, Math.round(storyLen / 400));
@@ -1002,13 +1129,34 @@
         : esc((entry.nickname || "匿").slice(0, 1))}</div>
       <div class="author-card-body">
         <span class="author-card-name" role="button" tabindex="0" data-user-id="${entry.user_id || ''}">${esc(entry.nickname || "匿名")}</span>
-        <span class="author-card-meta">${esc(String(count))} 条词条 · 贴于 ${formatDateTime(entry.created_at)} · 约 ${readMin} 分钟</span>
+        <span class="author-card-meta">贴过 ${esc(String(count))} 个词 · 约 ${readMin} 分钟读完</span>
       </div>`;
+    renderAuthorEntries(entry, authorEntries);
     const nameBtn = $(".author-card-name", el);
     if (nameBtn && entry.user_id) {
       nameBtn.onclick = () => openUserProfile(entry.user_id);
       nameBtn.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openUserProfile(entry.user_id); } };
     }
+  }
+
+  function renderAuthorEntries(entry, entries) {
+    const block = $("#detailAuthorEntries");
+    const others = (entries || [])
+      .filter((item) => Number(item.id) !== Number(entry.id))
+      .filter((item) => !item.status || item.status === "published")
+      .slice(0, 3);
+    block.hidden = false;
+    $("#detailAuthorEntriesTitle").textContent = others.length ? "这位作者还贴过" : "作者的墙上";
+    $("#detailAuthorEntriesList").innerHTML = others.length
+      ? others.map((item) => `
+        <button class="detail-author-entry" type="button" data-author-entry-id="${item.id}">
+          <span class="detail-author-entry-word">${esc(item.keyword)}</span>
+          <span class="detail-author-entry-meta">${esc(item.category || "其他")}</span>
+        </button>`).join("")
+      : '<p class="detail-author-entry-empty">暂时没有更多公开便签。</p>';
+    $$(".detail-author-entry", block).forEach((btn) => {
+      btn.onclick = () => openDetail(parseInt(btn.dataset.authorEntryId, 10));
+    });
   }
 
   function setNavWords(prev, next) {
@@ -1049,15 +1197,34 @@
 
   function renderLatestCommentsBlock(comments) {
     const block = $("#detailLatestComments");
-    const top = (comments || []).filter((c) => !c.parent_id).slice(0, 2);
+    const topLevel = (comments || []).filter((c) => !c.parent_id);
+    const latest = topLevel.slice(-2).reverse();
     block.hidden = false;
-    $("#detailLatestList").innerHTML = top.length
-      ? top.map((c) => `
+    $("#detailCommentTotal").textContent = String(topLevel.length);
+    $("#detailLatestList").innerHTML = latest.length
+      ? latest.map((c) => `
         <div class="latest-comment-item">
-          <span class="latest-comment-nick">${esc(c.nickname || "匿名")}</span>
+          <div class="latest-comment-head">
+            <span class="latest-comment-nick">${esc(c.nickname || "匿名")}</span>
+            <span class="latest-comment-time">${timeAgo(c.created_at)}</span>
+          </div>
           <span class="latest-comment-text">${esc(c.content)}</span>
+          <button class="latest-comment-reply" type="button"
+            data-latest-reply-id="${c.id}" data-latest-reply-nick="${esc(c.nickname || "匿名")}">回复</button>
         </div>`).join("")
       : '<p class="latest-comment-empty">还没人留言，你来贴第一句。</p>';
+
+    $$(".latest-comment-reply", block).forEach((btn) => {
+      btn.onclick = () => {
+        replyingTo = {
+          id: parseInt(btn.dataset.latestReplyId, 10),
+          nickname: btn.dataset.latestReplyNick
+        };
+        updateReplyPlaceholder();
+        $("#commentSection").scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => $("#commentInput").focus(), 350);
+      };
+    });
   }
 
   function updateDetailProgress() {
@@ -1069,6 +1236,9 @@
     const passed = Math.min(Math.max(-rect.top + vh * 0.4, 0), total);
     const pct = Math.round((passed / total) * 100);
     $("#detailProgressBar").style.width = pct + "%";
+    $("#detailProgressText").textContent = `已读 ${pct}%`;
+    $("#detailProgressHint").textContent = pct >= 100 ? "这张便签看完了" : "继续慢慢看";
+    $("#detailProgressDesktop").setAttribute("aria-valuenow", String(pct));
     const barMobile = $("#detailProgressBarMobile");
     if (barMobile) barMobile.style.width = pct + "%";
   }
@@ -1097,6 +1267,9 @@
       }
     };
     $("#detailJumpCommentBtn").onclick = () => $("#mobileCommentBtn").click();
+    $("#detailViewAllCommentsBtn").onclick = () => {
+      $("#commentSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
     const lightbox = $("#detailLightbox");
     lightbox.onclick = () => { lightbox.hidden = true; };
     const input = $("#commentInput");
@@ -1140,15 +1313,17 @@
     const related = $("#detailRelated");
     const navWords = $("#detailNavWords");
     const latest = $("#detailLatestComments");
-    const story = $("#entryStory");
+
     const comment = $("#commentSection");
     if (mobile) {
-      if (aiNote && aiNote.parentElement !== main) main.insertBefore(aiNote, story);
+      if (aiNote && aiNote.parentElement !== main) main.insertBefore(aiNote, comment);
       if (related && related.parentElement !== main) main.insertBefore(related, comment);
+      if (latest && latest.parentElement !== main) main.insertBefore(latest, comment);
       if (navWords && navWords.parentElement !== main) main.appendChild(navWords);
     } else {
-      if (aiNote && aiNote.parentElement !== sideRight) sideRight.prepend(aiNote);
-      if (related && related.parentElement !== sideRight) sideRight.insertBefore(related, latest);
+      if (aiNote && aiNote.parentElement !== sideRight) sideRight.appendChild(aiNote);
+      if (related && related.parentElement !== sideRight) sideRight.appendChild(related);
+      if (latest && latest.parentElement !== sideRight) sideRight.appendChild(latest);
       if (navWords && navWords.parentElement !== sideRight) sideRight.appendChild(navWords);
     }
   }
@@ -1161,8 +1336,22 @@
     if (bottomBar) bottomBar.hidden = !(mobile && currentView === "detail" && !detailCommentFocused);
   }
 
+  function storyContentHtml(storyText) {
+    const text = (storyText || "").trim();
+    if (!text) return '<p class="detail-story-empty">这个词还没有故事。</p>';
+    return text.split(/\n\s*\n/).map((block) => {
+      const trimmed = block.trim();
+      const isQuote = trimmed.startsWith(">");
+      const content = trimmed.replace(/^>\s?/, "");
+      const html = esc(content).replace(/\n/g, "<br>");
+      return isQuote ? `<blockquote>${html}</blockquote>` : `<p>${html}</p>`;
+    }).join("");
+  }
+
   async function openDetail(id, skipHash = false) {
-    if (currentView !== "detail") detailReturnView = currentView === "profile" ? "profile" : "feed";
+    if (currentView !== "detail") {
+      detailReturnView = ["profile", "cloud", "feed"].includes(currentView) ? currentView : "feed";
+    }
     updateDetailBackLabel();
     currentEntryId = id;
     const detailSeq = ++openDetailSeq; // race guard
@@ -1173,6 +1362,8 @@
     $("#aiNoteStrip").hidden = true;
     $("#detailRelated").hidden = true;
     $("#detailLatestComments").hidden = true;
+    $("#detailAuthorEntries").hidden = true;
+    $("#detailAuthorEntriesList").innerHTML = "";
     $("#commentList").innerHTML = "";
     $("#commentInput").value = "";
     detailCommentFocused = false;
@@ -1231,9 +1422,14 @@
         <div class="detail-meta">
           <button class="detail-author-link" type="button" data-user-id="${entry.user_id || ''}">${esc(entry.nickname || "匿名")}</button>
           <span>${icon("clock")} ${formatDateTime(entry.created_at)}</span>
-        </div>
-        <div class="detail-actions detail-actions-inline" id="detailActionsInline"></div>`;
-      $("#entryStory").innerHTML = `<div class="detail-story">${esc(storyText) || '<p class="detail-story-empty">这个词还没有故事。</p>'}</div>`;
+        </div>`;
+      $("#entryStory").innerHTML = `
+        <div class="detail-story">${storyContentHtml(storyText)}</div>
+        <footer class="detail-endnote">贴于 ${formatDateTime(entry.created_at)} · 来自 ${esc(entry.nickname || "匿名")}</footer>
+        <div class="detail-tags" aria-label="词条话题">
+          <span class="detail-tag"># ${esc(entry.keyword)}</span>
+          <span class="detail-tag"># ${esc(entry.category)}</span>
+        </div>`;
       requestAnimationFrame(() => updateDetailProgress());
       // 图片点击看大图
       const imgEl = $(".detail-image");
@@ -1242,7 +1438,7 @@
         $("#detailLightbox").hidden = false;
       };
 
-      renderAuthorCard(entry);
+      renderAuthorCard(entry, detailSeq);
       $("#detailArchive").innerHTML = `
         <div class="archive-row"><span>分类</span><b>${esc(entry.category)}</b></div>
         <div class="archive-row"><span>贴于</span><b>${formatDateTime(entry.created_at)}</b></div>
@@ -1255,6 +1451,7 @@
       if (authorLink && entry.user_id) authorLink.onclick = () => openUserProfile(entry.user_id);
 
       renderCommentsList(commentsRes.comments || []);
+      renderDetailRelated([]);
       loadAiNote(id, entry.keyword);
       setupNavWords(id);
     } catch (err) {
@@ -1589,14 +1786,14 @@
   $("#commentLoginLink").onclick = () => openAuth("comment", "登录后就能留言。");
 
   $("#detailBackBtn").onclick = () => {
-    const target = detailReturnView === "profile" ? "profile" : "feed";
-    $("#detailBackBtn").innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> ${target === "profile" ? "回到主页" : "回到留言板"}`;
+    const target = ["profile", "cloud"].includes(detailReturnView) ? detailReturnView : "feed";
+    $("#detailBackBtn").innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> ${target === "profile" ? "回到主页" : target === "cloud" ? "回到词云墙" : "回到留言板"}`;
     switchView(target);
   };
   // Update back button text when entering detail
   function updateDetailBackLabel() {
-    const target = detailReturnView === "profile" ? "profile" : "feed";
-    $("#detailBackBtn").innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> ${target === "profile" ? "回到主页" : "回到留言板"}`;
+    const target = ["profile", "cloud"].includes(detailReturnView) ? detailReturnView : "feed";
+    $("#detailBackBtn").innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> ${target === "profile" ? "回到主页" : target === "cloud" ? "回到词云墙" : "回到留言板"}`;
   }
 
   /* ---------- Publish view ---------- */
@@ -2412,7 +2609,7 @@
   window.addEventListener("hashchange", () => {
     if (!handleHashRoute()) {
       if (currentView === "detail") {
-        switchView(detailReturnView === "profile" ? "profile" : "feed");
+        switchView(["profile", "cloud"].includes(detailReturnView) ? detailReturnView : "feed");
       } else if (currentView === "profile" && viewingUserId) {
         viewingUserId = null;
         switchView("feed");

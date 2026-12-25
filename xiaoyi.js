@@ -61,7 +61,7 @@
   var welcomeShown = false;
 
   var TARGETS = {
-    board:   { sel: ".cloud-board",    place: "corner" },
+    board:   { sel: ".cloud-board", place: "corner" },
     feed:    { sel: ".feed-toolbar",   place: "below" },
     publish: { sel: ".publish-shell",  place: "right" },
     profile: { sel: ".profile-header", place: "right" },
@@ -174,10 +174,17 @@
     var el = document.querySelector(t.sel);
     if (!el) return null;
     var r = el.getBoundingClientRect();
+    var place = t.place;
+    if (!r.width && !r.height && key === "board") {
+      el = $(".cloud-board");
+      if (el) r = el.getBoundingClientRect();
+      place = "corner";
+    }
     if (!r.width && !r.height) return null;
     var s = size;
     var lx, ly;
-    switch (t.place) {
+    switch (place) {
+      case "bed": lx = r.right - s * 0.75; ly = r.bottom - 12; break;
       case "corner": lx = r.right - s * 0.5; ly = r.bottom + s + 8; break;
       case "below":  lx = r.left + r.width * 0.75; ly = r.bottom + s + 8; break;
       case "right":  lx = r.right + s * 0.6; ly = r.bottom; break;
